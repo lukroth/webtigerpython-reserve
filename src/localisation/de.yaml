@@ -1,0 +1,207 @@
+# Translations for WebTP's GUI
+top-bar:
+  start-button-hover: Ausführen
+  stop-button-hover: Stoppen
+  export-button-hover: Code exportieren
+  connect-button-usb-hover: Gerät per USB verbinden
+  connect-button-bluetooth-hover: Gerät per Bluetooth verbinden
+  connect-button-serial-port-hover: Gerät über eine Serielle Verbindung verbinden
+  connect-button-wifi-hover: Gerät per WLAN verbinden
+  flash-button-hover: Verbundenes Gerät flashen
+  disconnect-button-hover: Gerät trennen
+  share-code: Code über Link teilen
+  share-code-success: Link in die Zwischenablage kopiert
+  share-code-warning: Der Link ist lang und wird möglicherweise vom Browser nicht unterstützt.
+  report-bug: Melde einen Bug
+  database-remove-hover: "Datenbanken entfernen"
+  database-remove-dialog: "Bist du sicher, dass du den Datenbankinhalt entfernen möchtest? Diese Aktion kann nicht rückgängig gemacht werden."
+
+options-bar:
+  device: Gerät
+  language: Sprache
+  program-save: Programm speichern
+  program-load: Programm öffnen
+  dark-mode: Nachtmodus
+  error-messages: Verbesserte Fehlermeldung
+  error-messages-tooltip: |
+    **TigerPython:**\
+    Übeprüft den Python Code vor der Ausführung und weist auf Fehler hin.\
+    \
+    **FriendlyTraceback:**\
+    Eine Library, die die Python Fehlermeldungen mit Erklärungen ergänzt.
+  layout:
+    name: Layout
+    standard: Standard
+    alt: Alternatives Layout
+    no-canvas: Ohne Zeichenfläche
+    mobile: Mobile
+    mobile-no-canvas: Mobile ohne Zeichenfläche
+  info-page: Informationen
+  add-file: Datei hinzufügen
+  clear-files: Zusätzliche Dateien löschen
+  clear-files-confirm: "Bist Du sicher, dass Du zusätzliche Dateien entfernen möchtest? Diese Aktion kann nicht rückgängig gemacht werden."
+  voice-assistant: Sprachassistent
+  voice-velocity: Redegeschwindigkeit
+  advanced-settings: Erweiterte Einstellungen
+  developer-settings: Entwickler Einstellungen
+  export-config: Konfiguration kopieren
+  consent: Nutzerdaten
+  consent-title: Hilf uns, WebTigerPython zu verbessern!
+  consent-tooltip:
+    Mit der Bestätigung stimmen Sie der Erfassung von Nutzungsdaten zu, die den von Ihnen geschriebenen Code und
+    alle generierten Fehlermeldungen umfassen. Diese Daten werden verwendet, um die Anwendung zu verbessern,
+    Ihre Programmiererfahrung zu optimieren und Forschungszwecke zu unterstützen. Wir versichern Ihnen, dass Ihre
+    Daten anonymisiert, sicher aufbewahrt und nicht an Dritte weitergegeben werden. Sie können Ihre Einwilligung
+    jederzeit in den Einstellungen widerrufen.
+wtp-tooltip: |
+  WebEduPy und WebTigerPython sind zwei IDEs für Python-Programmierung. Während WebEduPy reguläres Python verwendet, verwendet WebTigerPython einen Python-Dialekt mit zwei Hauptunterschieden zum Standard-Python
+  - Es unterstützt die repeat-Schleife
+  - Eingaben werden automatisch in den passenden Typ umgewandelt.
+
+info-page:
+  title: Informationen über WebTigerPython
+  text: WebTigerPython ist eine schülerfreundliche Programmierumgebung für die Programmiersprache Python.
+  close: Schliessen
+  links:
+    title: Weiteres Material
+    user-docs: Dokumentation
+    python-online: Python programmieren lernen
+    iframe: WebTP als iframe einbetten
+    url-arguments: WebTP über den URL anpassen
+    teachers: Informationen für Lehrer (Englisch)
+  features:
+    title: Features
+    turtle: Turtle (gturtle & Python turtle)
+    gpanel: gpanel
+    robotics: Robotik (micro:bit / calliopemini)
+    errors: Verbesserte Fehlermeldungen (Tiger-Python-Parser / friendly-traceback)
+    pyodide: Pyodide packages einschliesslich matplotlib, numpy and scipy
+  contact:
+    title: Kontakt
+    text: "Rückmeldungen und Wünsche bitte an folgende E-Mail-Adresse senden: contact (at) tigerpython.ch "
+  credits:
+    title: Credits
+  copyright:
+    title: Copyright
+    text: Die Applikation wird aktiv vom ABZ der ETH Zürich entwickelt. Die Benutzung der Applikation ist kostenlos. Der Quellcode ist [hier](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) offen einsehbar und wird unter der Mozilla Public License v2 veröffentlicht.
+
+canvas:
+  canvas: Zeichenfläche
+  robotic: Robotik
+
+tutorial:
+  draganddrop: Ziehe Codebeispiel in den Editor
+  return: Zurück
+  404: Seite nicht gefunden
+
+UI-error:
+  file-type-error: Nur Python Dateien sind erlaubt
+  file-upload-failed: Dateiupload fehlgeschlagen
+
+UI-dialog:
+  bug-report-title: Meldung eines Bugs
+  bug-report-description: Beschreiben Sie, was Sie tun wollten, dann beschreiben Sie, was Sie das erwartete Verhalten und was tatsächlich passiert ist. Wenn Sie über den Fehler auf dem Laufenden gehalten werden möchten, geben Sie bitte Ihre E-Mail-Adresse an. Der Code und das Konsolenprotokoll werden an den Bericht angehängt.
+  bug-report-title-tag: Titel
+  bug-report-description-tag: Beschreibung
+  bug-report-email-tag: E-Mail
+  input-int: Eingabe muss ein Integer sein!
+  input-float: Eingabe muss ein Float sein!
+  not-empty: Feld darf nicht leer sein!
+  enter-file-name: Gib den Dateinamen ein.
+  confirm: Bestätigen
+  abort: Abbrechen
+  bug-report-success: Danke! Ihr Bericht wurde übermittelt.
+  yes: Ja
+  no: Nein
+  consent-title: Consent
+  consent-text: Ich stimme zu, dass meine Daten (Code und Konsolenprotokoll) anonymisiert und aggregiert verwendet werden, um die Qualität der Anwendung zu verbessern.
+
+device:
+  flashing: Code wird auf das Gerät geflashed.
+  already-flashing-error: Es flashed bereits.
+  no-webusb-support: "WebUSB wird in diesem Browser nicht erlaubt. Um nachzuprüfen, welche Browser kompatibel sind, schauen sie [hier](https://developer.mozilla.org/en-US/docs/Web/API/USB) nach"
+  no-serial-support: "Web Serial wird in diesem Browser nicht erlaubt. Um nachzuprüfen, welche Browser kompatibel sind, schauen sie [hier](https://developer.mozilla.org/en-US/docs/Web/API/Serial) nach"
+  no-device-selected: Kein Gerät wurde ausgewählt.
+  connection-failed: Verbindung fehlgeschlagen.
+  connection-success: Erfolgreich mit dem Gerät verbunden.
+  multiple-devices: Es sind mehrere Geräte verbunden. Bitte trenne eines der Geräte.
+  no-space: Speicherplatzlimit überschritten. Verkürze deinen Code oder entferne imports damit das Probramm auf das Gerät passt.
+  flash-success: Code wurde erfolgreich auf das Gerät geflashed
+  flash-failure: Fehler beim flashen des Codes
+  enter-number: "Gib die Nummer ein, die auf der Oxocard angezeigt wird. \n  > PAIRING > DONE "
+  connecting: Verbindung wird hergestellt
+  success: Erfolgreich mit dem Gerät verbunden
+  fail: Fehler bei der Verbindung mit dem Gerät
+  not-connected: Nicht mit dem Gerät verbunden
+
+pyodide:
+  execution-failed: Python Ausführung fehlgeschlagen
+  already-running: Python wird bereits ausgeführt
+  not-loaded: Python ist noch nicht geladen
+  loaded: Python ist geladen
+  loaded-failed: Python konnte nicht geladen werden
+  mutex-modules: "Es können nicht mehrere der folgenden Module gleichzeitig verwendet werden: { modules }"
+  loading: Python wird geladen
+  music-loading: music wird geladen
+  debugger-and-async: Debugger kann nicht mit Modul { module } verwendet werden.
+
+python-error:
+  error: FEHLER!
+  error-in-line: Fehler kann gefunden werden in Zeile Nr.
+  error-this-line: Fehler kann in dieser Zeile gefunden werden
+
+console:
+  copy-button-hover: Kopieren
+  copy-success: Kopiert!
+  program-cancelled: Programm abgebrochen
+  read-output: Vorlesen
+  stop-read: Audio stoppen
+  logo-support: Unterstützt von
+
+microbit:
+  not-loaded: MicroPython nicht geladen
+
+root-roboter:
+  bluetooth-required: Dieser Browser unterstützt kein Bluetooth
+  outdated: Deine Roboter-Version ist veraltet. Einige Funktionen sind eingeschränkt.
+
+robotic-simulator:
+  hand: Verschieben Sie Roboter oder Objekte
+  move: Ändern Sie die Position des Roboters oder der Objekte
+  rotate: Ändern Sie die Rotation des Roboters oder der Objekte
+  pen: Zeichnen Sie dunkle Linien
+  moveblock: Fügen Sie bewegliche Blöcke hinzu
+  immovableblock: Fügen Sie unbewegliche Blöcke hinzu
+  wall: Fügen Sie unbewegliche Wände hinzu
+  eraser: Linien oder Objekte löschen
+  clear: Alle Linien und Objekte löschen
+  clear-prompt: Bist du dir sicher dass du alle Linien und Objekte löschen möchtest?
+  grow: Robotergröße erhöhen
+  shrink: Robotergröße verringern
+  save: Aktuelle Umgebung in Datei speichern
+  load: Umgebung aus Datei laden
+  playground-size: Umgebunggrösse ändern
+
+cursoractivity:
+  open-bracket: Klammer auf
+  close-bracket: Klammer zu
+  colon: Doppelpunkt
+  open-curly-bracket: geschweifte Klammer auf
+  close-curly-bracket: geschweifte Klammer zu
+  comma: Komma
+  quotation-mark: Anführungszeichen
+  tab: Tabulator
+  apostrophe: Apostroph
+  slash: Schrägstrich
+  hyphen: Bindestrich
+  open-square-bracket: öffnende eckige Klammer
+  close-square-bracket: schließende eckige Klammer
+  backslash: Rückwärtsschragstrich
+  pipe: senkrechter Strich
+  caret: Zirkumflex
+  asterisk: Sternchen
+  equals: Gleichheitszeichen
+  less-than: kleiner als
+  greater-than: größer als
+  exclamation: Ausrufezeichen
+  tilde: Tilde

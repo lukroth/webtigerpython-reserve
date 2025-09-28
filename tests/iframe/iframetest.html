@@ -1,0 +1,99 @@
+<body>
+  <iframe
+    src="http://localhost:8000/"
+    id="iframe"
+    style="height: 500px; width: 100%"
+    allow="usb;clipboard-write"
+  >
+  </iframe>
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/jsoneditor/10.1.1/jsoneditor.min.js"
+    integrity="sha512-ZZTYi+tU/p2AEQSfuloqzXrZZiPkgPrXF1Pcj4OVAm4rsUnUPGme+gga6eAMbzKu+gPa1uciaOVIcxCGIsuLEQ=="
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  ></script>
+  <div id="app">
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/jsoneditor/10.1.1/jsoneditor.css"
+      integrity="sha512-iOFdnlwX6UGb55bU5DL0tjWkS/+9jxRxw2KiRzyHMZARASUSwm0nEXBcdqsYni+t3UKJSK7vrwvlL8792/UMjQ=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <p>Specify Config and send it to Editor above</p>
+    <button onclick="setCode(run)">run</button>
+    <button onclick="setCode(stop_exec)">stop_exec</button>
+    <button onclick="setCode(one_file)">one_file</button>
+    <button onclick="setCode(two_files)">two_files</button>
+    <button onclick="setCode(two_files_subfolder)">two_files_subfolder</button>
+    <button onclick="setCode(get_files)">get_files</button>
+    <button onclick="setCode(get_settings)">get_settings</button>
+    <div id="messageInput" style="height: 500px"></div>
+    <button onclick="sendMessage()">Send Config</button>
+    <p>Output From the Editor is logged below</p>
+    <div id="outputArea"></div>
+  </div>
+  <script>
+    var button = document.querySelector("#sendConfig");
+    const iframe = document.querySelector("#iframe");
+    const input = document.querySelector("#messageInput");
+    const options = {
+      mode: "code",
+      modes: ["code", "form", "text", "tree", "view", "preview"],
+    };
+    const editor = new JSONEditor(input, options);
+    // set json
+    const one_file = {
+      type: "files",
+      data: [{ name: "main.py", data: "print(42)" }],
+    };
+    const two_files = {
+      type: "files",
+      data: [
+        {
+          name: "main.py",
+          data: "import drawing\n" + "drawing.draw()",
+        },
+        {
+          name: "drawing.py",
+          data:
+            "from gturtle import *\n" +
+            "def draw():\n" +
+            "  forward(30)\n" +
+            "  right(90)\n" +
+            "  forward(30)\n",
+        },
+      ],
+    };
+    const two_files_subfolder = {
+      type: "files",
+      data: [
+        {
+          name: "main.py",
+          data: "fp = open(r'test\\hello.txt', 'r')\nprint(fp.read())\nfp.close()",
+        },
+        {
+          name: "test\\hello.txt",
+          data: "Hello World!",
+        },
+      ],
+    };
+    const run = { type: "run_code" };
+    const stop_exec = { type: "stop_execution" };
+    const get_files = { type: "get_files" };
+    const get_settings = { type: "get_settings" };
+    function setCode(text) {
+      editor.set(text);
+    }
+    editor.set(one_file);
+    function sendMessage() {
+      iframe.contentWindow.postMessage(JSON.parse(editor.getText()), "*");
+    }
+    const output = document.querySelector("#outputArea");
+    output.innerHTML = "";
+    window.addEventListener("message", function (event) {
+      console.log(event.data);
+      output.innerHTML = output.innerHTML + "<br>" + JSON.stringify(event.data);
+    });
+  </script>
+</body>

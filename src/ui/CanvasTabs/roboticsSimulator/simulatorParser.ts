@@ -1,0 +1,296 @@
+//random generatet String to differntiate between actual prints and pin reads/writes
+export const randomParseString: string = "4eIlmL<31A";
+
+/**
+ * decides the parser depending on imported libary
+ * only supports: "mbrobot_plusV2", "mbrobot" and "callibot"
+ * if librarie is not supported it returns the code unchanged
+ * @param librarieName libarie name
+ * @param code code to parse
+ * @returns parsed code of librarie if supported else returns code unchanged
+ */
+export function parseMiniForSim(librarieName: string, code: string): string {
+  if (librarieName.includes("mbrobot_plusV2")) {
+    return parseForMcQueenPlusV2(code);
+  } else if (librarieName.includes("mbrobot")) {
+    return parseForMcQueenLite(code);
+  } else if (librarieName.includes("mbminibit")) {
+    return parseForMiniBit(code);
+  } else if (librarieName.includes("callibot")) {
+    return parseForCalliBot(code);
+  } else if (librarieName.includes("callimk")) {
+    return parseForCalliMk(code);
+  } else {
+    return code;
+  }
+}
+/**
+ * parses mbrobot library to be exexcuted by simulator, by replacing pin read/writes with print/input statements
+ * also removes unneccessary try/catch statements to remove unwanted 'Please connect to Maqueen robot and switch it on.' Error
+ * @param code code to parse
+ * @returns parsed code
+ */
+export function parseForMcQueenLite(code: string): string {
+  //Movement
+
+  //setMotor
+  code = code.replaceAll(
+    /i2c\.write\((.*?)\,(.*?)\)/g,
+    'print("' +
+      randomParseString +
+      'setMotor:" + (" ".join(str(b) for b in $2)))',
+  );
+
+  //Sensors
+  //getDistance()
+  code = code.replaceAll(
+    "machine.time_pulse_us(pin2,1,50000)",
+    'int(input("' + randomParseString + 'getDistance"))',
+  );
+
+  //IR sensors
+  code = code.replaceAll(
+    /irLeft=IRSensor\(pin13\)/g,
+    'irLeft=IRSensor("irLeft")',
+  );
+  code = code.replaceAll(
+    /irRight=IRSensor\(pin14\)/g,
+    'irRight=IRSensor("irRight")',
+  );
+  code = code.replaceAll(
+    /return (.*?).read_digital\(\)/g,
+    'return int(input("' +
+      randomParseString +
+      ':"+str($1)+".IRread_digital()"))',
+  );
+
+  //Signaling
+
+  //setLedLeft(state)
+  code = code.replaceAll(
+    /pin8\.write_digital\((.*?)\)/g,
+    'print("' + randomParseString + 'setLedLeft:" + str($1))',
+  );
+  //setLedRight(state)
+  code = code.replaceAll(
+    /pin12\.write_digital\((.*?)\)/g,
+    'print("' + randomParseString + 'setLedRight:" + str($1))',
+  );
+  //filRGB
+  code = code.replaceAll(
+    /_g10\[(.*?)\]=(.*?),(.*?),(.*?)e/g,
+    'print("' +
+      randomParseString +
+      'setUnderGlowRGB:" + str($1) + ":" +str($2) + ":" +str($3) + ":" +str(blue)) ',
+  );
+  //clearRGB
+  code = code.replaceAll(
+    /_g10.clear\(\)/g,
+    'print("' + randomParseString + 'clearUnderGlowRGB")',
+  );
+
+  //remove try/catch with Error
+  code = code.replaceAll(/try:/g, "");
+  code = code.replaceAll(/except:raise RuntimeError\(_g12\)/g, "");
+
+  return code;
+}
+
+export function parseForMiniBit(code: string): string {
+  code = code.replaceAll(
+    /pin\d+\.write_analog\((.*?)\);?/g,
+    `print("${randomParseString}setMotor:" + " " + str(dirL) + " " + str(powerL) + " " + str(dirR) + " " + str(powerR));`,
+  );
+
+  code = code.replaceAll(
+    "_f2(echo,1,_g9*_g10)",
+    'int(input("' + randomParseString + 'getDistance")) / 2',
+  );
+
+  code = code.replaceAll(
+    "_g2[pos]=red,green,blue",
+    'print("' +
+      randomParseString +
+      'setUnderGlowRGB:" + str(pos) + ":" + str(red) + ":" + str(green) + ":" + str(blue)) ',
+  );
+
+  code = code.replaceAll(
+    "_g2[i]=red,green,blue",
+    'print("' +
+      randomParseString +
+      'setUnderGlowRGB:" + str(i) + ":" + str(red) + ":" + str(green) + ":" + str(blue)) ',
+  );
+
+  return code;
+}
+
+/**
+ * parses mbrobot_plusV2 library to be exexcuted by simulator, by replacing pin read/writes with print/input statements
+ * also removes unneccessary try/catch statements to remove unwanted 'Please connect to Maqueen robot and switch it on.' Error
+ * @param code code to parse
+ * @returns parsed code
+ */
+export function parseForMcQueenPlusV2(code: string): string {
+  //Movement
+  //setMotor
+  code = code.replaceAll(
+    /i2c\.write\(16\,(_g4)\)/g,
+    'print("' +
+      randomParseString +
+      'setMotor:" + (" ".join(str(b) for b in _g4)))',
+  );
+
+  //Sensors
+  //getDistance()
+  code = code.replaceAll(
+    /machine\.time_pulse_us\(pin14,1,50000\)/g,
+    'int(input("' + randomParseString + 'getDistance"))',
+  );
+
+  //IR.readDigital()
+  code = code.replaceAll(
+    /\(B&2\*\*(.*?)\)>>A\._index/g,
+    ' int(input("' + randomParseString + 'IRSensorDigital "+ str($1)))',
+  );
+  //IR.readAnalog()
+  code = code.replaceAll(
+    /B\[1\+(.*?)\*2\]/g,
+    'int(input("' + randomParseString + 'IRSensorAnalog "+ str($1)))',
+  );
+
+  //Signaling
+  //setLED()
+  code = code.replaceAll(
+    /i2c\.write\(16\,_g11\)/g,
+    'print("' +
+      randomParseString +
+      'setAllLED:" + (":".join(str(b) for b in _g11)))',
+  );
+  //filRGB
+  code = code.replaceAll(
+    /_g12\[(.*?)\]=(.*?),(.*?),(.*?)e/g,
+    'print("' +
+      randomParseString +
+      'setUnderGlowRGB:" + str($1) + ":" +str($2) + ":" +str($3) + ":" +str(blue)) ',
+  );
+  //clearRGB
+  code = code.replaceAll(
+    /_g12.clear\(\)/g,
+    'print("' + randomParseString + 'clearUnderGlowRGB")',
+  );
+  //remove try/catch with Error
+  code = code.replaceAll(/try:/g, "");
+  code = code.replaceAll(/except:raise RuntimeError\(_g14\)/g, "");
+
+  return code;
+}
+/**
+ * parses callibot library to be exexcuted by simulator, by replacing pin read/writes with print/input statements
+ * also removes unneccessary try/catch statements to remove unwanted 'Please switch on Robot!' Error
+ * @param code code to parse
+ * @returns parsed code
+ */
+export function parseForCalliBot(code: string): string {
+  //Movement
+  //setMotor()
+  code = code.replaceAll(
+    /i2c\.write\(32\,bytearray\(\[0\,d1\,s1\]\)\)\;i2c\.write\(32\,bytearray\(\[2\,d2\,s2\]\)\)/g,
+    'print("' +
+      randomParseString +
+      'setMotor: " + str(d1) + " " + str(s1)+" " + str(d2) + " "+ str(s2))',
+  );
+  //Sensors
+  //getDistance()
+  code = code.replaceAll(
+    /\(256\*A\[1\]\+A\[2\]\)\/10/g,
+    'int(input("' + randomParseString + 'getCalliDistance"))',
+  );
+  //ifRedLeft
+  code = code.replaceAll(
+    /A\[0\]==130 or A\[0\]==131:return 1/g,
+    '(True): return int(input("' +
+      randomParseString +
+      'IRread_digital()irLeft"))',
+  );
+  code = code.replaceAll(
+    /A\[0\]==129 or A\[0\]==131:return 1/g,
+    '(True): return int(input("' +
+      randomParseString +
+      'IRread_digital()irRight"))',
+  );
+
+  //Touch Sensor
+  //front
+  code = code.replaceAll(
+    /A\[0\]==140 or A\[0\]==143\:return 1/g,
+    'True:return (int(input("' + randomParseString + 'tsValue()front")))',
+  );
+  //left
+  code = code.replaceAll(
+    /A\[0\]==136 or A\[0\]==139\:return 1/g,
+    'True:return (int(input("' + randomParseString + 'tsValue()left")))',
+  );
+  //right
+  code = code.replaceAll(
+    /A\[0\]==132 or A\[0\]==135\:return 1/g,
+    'True:return (int(input("' + randomParseString + 'tsValue()right")))',
+  );
+
+  //Signaling
+  //setLED
+  code = code.replaceAll(
+    /i2c\.write\(33\,bytearray\(\[0\,(.*?)\]\)\)/g,
+    'print("' + randomParseString + 'setLEDcalli: " + str($1))',
+  );
+  //remove try/catch with Error
+  //this removal for the callibot library is very important as ohterwise a catched Error caused by stopping the simulation
+  //can cause an infinte loop in the calliope mini 3 simulator and thus it can not be stop anymore.
+  code = code.replaceAll(/try:/g, "");
+  code = code.replaceAll(/except:/g, "");
+  code = code.replaceAll(/print\(_A\)/g, "");
+  code = code.replaceAll(/while _B:0/g, "");
+  return code;
+}
+
+export function parseForCalliMk(code: string): string {
+  //Movement
+  //setMotor()
+  code = code.replaceAll(
+    /i2c\.write\(16\,bytearray\(\[0\,d1\,s1\]\)\)\;i2c\.write\(16\,bytearray\(\[2\,d2\,s2\]\)\)/g,
+    'print("' +
+      randomParseString +
+      'setMotor: " + str(d1) + " " + str(s1)+" " + str(d2) + " "+ str(s2))',
+  );
+  //Sensors
+  //getDistance()
+  code = code.replaceAll(
+    /A\[0\]<<8\|A\[1\]/g,
+    'int(input("' + randomParseString + 'getCalliDistance"))',
+  );
+  //ifRedLeft
+  code = code.replaceAll(
+    /return 0 if A\&1!=0 else 1/g,
+    'return int(input("' + randomParseString + 'IRread_digital()irLeft"))',
+  );
+  code = code.replaceAll(
+    /return 0 if A\&2!=0 else 1/g,
+    'return int(input("' + randomParseString + 'IRread_digital()irRight"))',
+  );
+
+  //Signaling
+  //setLED
+  code = code.replaceAll(
+    /i2c.write\(16,A\)/g,
+    'print("' +
+      randomParseString +
+      'setLEDcalli: " + str((2 if right_left else 1) if on_off else 0))',
+  );
+  //remove try/catch with Error
+  //this removal for the callibot library is very important as ohterwise a catched Error caused by stopping the simulation
+  //can cause an infinte loop in the calliope mini 3 simulator and thus it can not be stop anymore.
+  code = code.replaceAll(/try:/g, "");
+  code = code.replaceAll(/except:/g, "");
+  code = code.replaceAll(/print\(_A\)/g, "");
+  code = code.replaceAll(/while _B:0/g, "");
+  return code;
+}

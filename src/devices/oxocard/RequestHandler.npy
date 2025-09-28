@@ -1,0 +1,908 @@
+username=""
+password=""
+#deviceID="00"
+mainTopic="oxocard/"+deviceID
+subscribeTopic=mainTopic+"/editor"
+publishTopic=mainTopic+"/device"
+
+flushed=false
+sprite=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,144,1,1,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,144,144,144,1,1,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1,144,144,144,144,1,1,144,144,0,0,0,0,0,0,0,0,0,0,0,0,0,144,144,1,144,144,144,144,1,2,144,144,0,0,0,0,0,0,0,0,0,0,0,4,144,144,1,1,144,144,144,1,1,2,144,0,0,0,0,0,0,0,0,0,0,0,144,144,144,144,1,1,144,144,144,1,2,3,0,0,0,0,0,0,0,0,0,0,1,1,144,144,144,144,1,1,144,144,144,3,3,0,0,0,0,0,0,0,0,0,0,4,1,1,144,144,144,144,1,2,144,144,144,3,0,0,0,0,0,0,0,0,0,0,0,1,1,1,144,144,144,1,1,144,144,144,144,3,0,0,0,0,0,0,0,0,0,0,0,1,1,2,144,144,1,1,2,144,144,144,144,144,3,0,0,0,0,0,0,0,0,0,0,4,1,2,144,144,2,2,2,1,144,144,144,144,1,3,0,0,0,0,0,0,0,0,0,0,2,144,144,4,0,0,1,1,144,144,144,1,1,1,0,0,0,0,0,0,0,0,0,0,4,144,4,0,0,0,0,1,144,144,144,1,1,1,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,144,144,1,1,1,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,144,1,1,144,144,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,144,1,2,144,144,144,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,1,2,144,144,144,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,2,144,144,144,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,144,144,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,144,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+
+type=getHardwareType()
+while hasMQTTMessage():
+	dummy=getMQTTData()
+	publishMQTT(publishTopic,"[Flushing]")
+for animi in 50:
+	drawSpriteScaled(120,170-animi,24,24,4,sprite)
+	update()
+	delay(5)
+	if animi!=49:
+		clear()
+flushed=true
+subscribeMQTT(mainTopic)
+tries=0
+published = false
+while not published and tries<5: 
+	connectMQTT(uri,username,password)
+	publishMQTT(mainTopic,"connected")
+	delay(500)
+	if hasMQTTMessage():
+		published = true
+	tries+=1
+unsubscribeMQTT(mainTopic)
+subscribeMQTT(subscribeTopic)
+clear()
+update()
+
+# Explicit conversion,needed sometimes
+def toString(val:int) -> byte[10]:
+	return val
+
+# Maximum length of arguments possible
+const MAX_ARG=120
+const MAX_PARAM=160
+const MAX_LOAD=720
+success="[Success]"
+send_next="[Send_Next]"
+send_prev="[Send_Prev]"
+none="[None]"
+exec="[Exec]"
+test="[Test]"
+
+# params=first~second~third~last
+def getArg(nr:int,params:byte[MAX_PARAM]) -> byte[MAX_ARG]:
+	ind=0
+	for i in nr:
+		while params[ind]!='~':
+			ind+=1
+		ind+=1
+	argStr:byte[MAX_ARG]
+	argInd=0 
+	while params[ind]!='~' && params[ind]!=0:
+		argStr[argInd]=params[ind]
+		argInd+=1
+		ind+=1
+	params[ind]=0
+	return argStr
+
+def matchRequest(action:int,params:byte[MAX_PARAM]) -> byte[MAX_LOAD]:
+	if action<100:
+		if action<25
+			if action<5:
+				if action==0:
+					return "Hello from the Oxocard!"
+				elif action==1:
+					return getTemperature() 
+				elif action==2:
+					rel_humidity=getHumidity()
+					return rel_humidity
+				elif action==3:
+					abs_humidity=getHumidityAbsolute()
+					return abs_humidity
+				else:
+					pressure=getPressure()
+					return pressure
+			elif action<10:
+				if action==5:
+					rgb=getAmbientRGB()
+					return "[" + rgb.r + "," + rgb.g + "," + rgb.b + "]" 
+				elif action==6:
+					ir=getAmbientIR()
+					return ir
+				elif action==7:
+					lux=getAmbientLux()
+					return lux
+				elif action==8:
+					co2=getCO2()
+					return co2
+				else:
+					iaq=getIAQ()
+					return iaq
+			elif action<15:
+				if action==10:
+					tvoc=getTVOC()
+					return tvoc
+				elif action==11:
+					voc=getVOC()
+					return voc
+				elif action==12:
+					voc_ind=getVOCIndex()
+					return voc_ind
+				elif action==13:
+					nox=getNOx()
+					return nox
+				else:
+					nox_ind=getNOxIndex()
+					return nox_ind
+			elif action<20:
+				if action==15:
+					tof8x8=getTOF8x8()
+					tof8x8Str: byte[720]
+					tof8x8Str[0]='['
+					ind=1
+					for i in 64:
+						value=tof8x8[i]
+						valueStr=toString(value)
+						for j in strLen(valueStr):
+							tof8x8Str[ind]=valueStr[j]
+							ind+=1
+
+						if i!=63:
+							tof8x8Str[ind]=','
+							ind+=1 
+							tof8x8Str[ind]=' '
+							ind+=1 
+						
+					tof8x8Str[ind]=']'
+					ind+=1
+					while ind<MAX_LOAD:
+						tof8x8Str[ind]=0
+						ind+=1
+					return tof8x8Str
+				elif action==16:
+					tof4x4=getTOF4x4()
+					tof4x4Str: byte[720]
+					tof4x4Str[0]='['
+					ind=1
+					for i in 16:
+						value=tof4x4[i]
+						valueStr=toString(value)
+						for j in strLen(valueStr):
+							tof4x4Str[ind]=valueStr[j]
+							ind+=1
+						if i!=15:
+							tof4x4Str[ind]=','
+							ind+=1 
+							tof4x4Str[ind]=' '
+							ind+=1 
+						
+					tof4x4Str[ind]=']'
+					ind+=1
+					while ind<MAX_LOAD:
+						tof4x4Str[ind]=0
+						ind+=1
+					return tof4x4Str
+				elif action==17:
+					etoh=getETOH()
+					return etoh
+				elif action==18:
+					mic_amp=getMicrophoneAmplitude()
+					return mic_amp
+				else:
+					mic_dec=getMicrophoneDecibel()
+					return mic_dec
+			else:
+				if action==20:
+					mic_freq=getMicrophoneFrequency()
+					return mic_freq
+				elif action==21:
+					r21=strToInt(getArg(0,params))
+					g21=strToInt(getArg(1,params))
+					b21=strToInt(getArg(2,params))
+					background(r21,g21,b21)
+					return none
+				elif action==22:
+					r22=strToInt(getArg(0,params))
+					g22=strToInt(getArg(1,params))
+					b22=strToInt(getArg(2,params))
+					backgroundHSV(r22,g22,b22)
+					return none
+				elif action==23:
+					r23=strToInt(getArg(0,params))
+					g23=strToInt(getArg(1,params))
+					b23=strToInt(getArg(2,params))
+					stroke(r23,g23,b23)
+					return none
+				else:
+					r24=strToInt(getArg(0,params))
+					g24=strToInt(getArg(1,params))
+					b24=strToInt(getArg(2,params))
+					strokeHSV(r24,g24,b24)
+					return none
+		elif action<50
+			if action<30:
+				if action==25:
+					w25=strToInt(getArg(0,params))
+					strokeWeight(w25)
+					return none
+				elif action==26:
+					noStroke()
+					return none
+				elif action==27:
+					r27=strToInt(getArg(0,params))
+					g27=strToInt(getArg(1,params))
+					b27=strToInt(getArg(2,params))
+					fill(r27,g27,b27)
+					return none
+				elif action==28:
+					r28=strToInt(getArg(0,params))
+					g28=strToInt(getArg(1,params))
+					b28=strToInt(getArg(2,params))
+					fillHSV(r28,g28,b28)
+					return none
+				else:
+					noFill()
+					return none
+			elif action<35:
+				if action==30:
+					x030=strToInt(getArg(0,params))
+					y030=strToInt(getArg(1,params))
+					x130=strToInt(getArg(2,params))
+					y130=strToInt(getArg(3,params))
+					drawLine(x030,y030,x130,y130)
+					return none
+				elif action==31:
+					x31=strToInt(getArg(0,params))
+					y31=strToInt(getArg(1,params))
+					w31=strToInt(getArg(2,params))
+					h31=strToInt(getArg(3,params))
+					drawRectangle(x31,y31,w31,h31)
+					return none
+				elif action==32:
+					x32=strToInt(getArg(0,params))
+					y32=strToInt(getArg(1,params))
+					w32=strToInt(getArg(2,params))
+					h32=strToInt(getArg(3,params))
+					radius32=strToInt(getArg(4,params))
+					drawRectangleRounded(x32,y32,w32,h32,radius32)
+					return none
+				elif action==33:
+					x033=strToInt(getArg(0,params))
+					y033=strToInt(getArg(1,params))
+					x133=strToInt(getArg(2,params))
+					y133=strToInt(getArg(3,params))
+					x233=strToInt(getArg(4,params))
+					y233=strToInt(getArg(5,params))
+					drawTriangle(x033,y033,x133,y133,x233,y233)
+					return none
+				else:
+					x034=strToInt(getArg(0,params))
+					y034=strToInt(getArg(1,params))
+					x134=strToInt(getArg(2,params))
+					y134=strToInt(getArg(3,params))
+					x234=strToInt(getArg(4,params))
+					y234=strToInt(getArg(5,params))
+					x334=strToInt(getArg(6,params))
+					y334=strToInt(getArg(7,params))
+					drawQuadrangle(x034,y034,x134,y134,x234,y234,x334,y334)
+					return none
+			elif action<40:
+				if action==35:
+					x35=strToInt(getArg(0,params))
+					y35=strToInt(getArg(1,params))
+					r35=strToInt(getArg(2,params))
+					drawCircle(x35,y35,r35) 
+					return none
+				elif action==36:
+					x36=strToInt(getArg(0,params))
+					y36=strToInt(getArg(1,params))
+					r036=strToInt(getArg(2,params))
+					r136=strToInt(getArg(3,params))
+					drawEllipse(x36,y36,r036,r136)
+					return none
+				elif action==37:
+					x37=strToInt(getArg(0,params))
+					y37=strToInt(getArg(1,params))
+					r37=strToInt(getArg(2,params))
+					start37=strToFloat(getArg(3,params))
+					angle37=strToFloat(getArg(4,params))
+					drawArc(x37,y37,r37,start37,angle37)
+					return none
+				elif action==38:
+					x38=strToInt(getArg(0,params))
+					y38=strToInt(getArg(1,params))
+					drawPixel(x38,y38)
+					return none
+				else:
+					return "[Error]: Not implemented."
+			elif action<45:
+				if action==40:
+					return "[Error]: Not implemented."
+				elif action==41:
+					return "[Error]: Not implemented."
+				elif action==42:
+					x42=strToInt(getArg(0,params))
+					y42=strToInt(getArg(1,params))
+					pixelSize42=strToInt(getArg(2,params))
+					invert42=strToBool(getArg(3,params))
+					str42=getArg(4,params)
+					drawQRCode(x42,y42,pixelSize42,invert42,str42)
+					return none
+				elif action==43:
+					x43=strToInt(getArg(0,params))
+					y43=strToInt(getArg(1,params))
+					text43=getArg(2,params)
+					drawText(x43,y43,text43)
+					return none
+				else:
+					alignment44=strToInt(getArg(0,params))
+					textAlignment(alignment44)
+					return none
+			else:
+				if action==45:
+					x45=strToInt(getArg(0,params))
+					y45=strToInt(getArg(1,params))
+					text45=getArg(2,params)
+					drawTextCentered(x45,y45,text45)
+					return none
+				elif action==46:
+					x46=strToInt(getArg(0,params))
+					y46=strToInt(getArg(1,params))
+					s46=getArg(2,params)
+					ch46=s46[0]
+					drawChar(x46,y46,ch46)
+					return none
+				elif action==47:
+					x47=strToInt(getArg(0,params))
+					y47=strToInt(getArg(1,params))
+					s47=getArg(2,params)
+					ch47=s47[0]
+					drawCharCentered(x47,y47,ch47)
+					return none
+				elif action==48:
+					fontid=strToInt(getArg(0,params))
+					textFont(fontid)
+					return none
+				else:
+					text49=getArg(0,params)
+					len49=textWidth(text49)
+					update()
+					return len49
+		elif action<75:
+			if action<55:
+				if action==50:
+					leading=strToInt(getArg(0,params))
+					textLeading(leading)
+					return none
+				elif action==51:
+					beginShape()
+					return none
+				elif action==52:
+					closed=strToBool(getArg(0,params))
+					endShape(closed)
+					return none
+				elif action==53:
+					x53=strToInt(getArg(0,params))
+					y53=strToInt(getArg(1,params))
+					addVertex(x53,y53)
+					return none
+				else:
+					x54=strToInt(getArg(0,params))
+					y54=strToInt(getArg(1,params))
+					addBezierVertex(x54,y54)
+					return none
+			elif action<60:
+				if action==55:
+					radi55=strToFloat(getArg(0,params))
+					rotate(radi55)
+					return none
+				elif action==56:
+					v56=strToFloat(getArg(0,params))
+					scale(v56)
+					return none
+				elif action==57:
+					x57=strToInt(getArg(0,params))
+					y57=strToInt(getArg(1,params))
+					translate(x57,y57)
+					return none
+				elif action==58:
+					x58=strToInt(getArg(0,params))
+					y58=strToInt(getArg(1,params))
+					w58=strToInt(getArg(2,params))
+					h58=strToInt(getArg(3,params))
+					clipRectangle(x58,y58,w58,h58)
+					return none   
+				else:
+					noClipping()
+					return none
+			elif action<65:
+				if action==60:
+					clear()
+					return none
+				elif action==61:
+					pop()
+					return none
+				elif action==62:
+					push()
+					return none
+				elif action==63:
+					frequency63=strToInt(getArg(0,params))
+					duration63=strToInt(getArg(1,params))
+					tone(frequency63,duration63)
+					return none
+				else:
+					noTone()
+					return none
+			elif action<70:
+				if action==65:
+					beginSong()
+					return none
+				elif action==66:
+					note_=strToInt(getArg(0,params))
+					durFactor66=strToFloat(getArg(1,params))
+					note(note_,durFactor66)
+					return none
+				elif action==67:
+					# Note advanced
+					return none
+				elif action==68:
+					endSong()
+					return none
+				else:
+					autorepeat=strToBool(getArg(0,params))
+					playSong(autorepeat)
+					return none
+			elif action<75:
+				if action==70:
+					pauseSong()
+					return none
+				elif action==71:
+					resumeSong()
+					return none
+				elif action==72:
+					stopSong()
+					return none
+				elif action==73:
+					soundid=strToInt(getArg(0,params))
+					soundEffect(soundid)
+					return none
+				else:
+					waveform=strToInt(getArg(0,params))
+					setWaveform(waveform)
+					return none
+		else:
+			if action<80:
+				if action==75:
+					octave=strToInt(getArg(0,params))
+					setOctave(octave)
+					return none
+				elif action==76:
+					bpm=strToInt(getArg(0,params))
+					setBPM(bpm)
+					return none
+				elif action==77:
+					return none
+				elif action==78:
+					drawOrigin()
+					return none
+				else:
+					size79=strToFloat(getArg(0,params))
+					drawCube(size79)
+					return none
+			elif action<85:
+				if action==80:
+					size80=strToFloat(getArg(0,params))
+					drawSphere(size80)
+					return none
+				elif action==81:
+					width81=strToFloat(getArg(0,params))
+					depth81=strToFloat(getArg(1,params))
+					height81=strToFloat(getArg(2,params))
+					drawCuboid(width81,depth81,height81)
+					return none
+				elif action==82:
+					radius82=strToFloat(getArg(0,params))
+					height82=strToFloat(getArg(1,params))
+					drawCylinder(radius82,height82)
+					return none
+				elif action==83:
+					side83=strToFloat(getArg(0,params))
+					height83=strToFloat(getArg(1,params))
+					drawCylinder(side83,height83)
+					return none
+				else:
+					x84=strToFloat(getArg(0,params))
+					y84=strToFloat(getArg(1,params))
+					z84=strToFloat(getArg(2,params))
+					translate3D(x84,y84,z84)
+					return none
+			elif action<90:
+				if action==85:
+					x85=strToFloat(getArg(0,params))
+					y85=strToFloat(getArg(1,params))
+					z85=strToFloat(getArg(2,params))
+					rotate3D(x85,y85,z85)
+					return none
+				elif action==86:
+					x86=strToFloat(getArg(0,params))
+					y86=strToFloat(getArg(1,params))
+					z86=strToFloat(getArg(2,params))
+					scale3D(x86,y86,z86)
+					return none
+				elif action==87:
+					x87=strToFloat(getArg(0,params))
+					y87=strToFloat(getArg(1,params))
+					z87=strToFloat(getArg(2,params))
+					translateCamera3D(x87,y87,z87)
+					return none
+				elif action==88:
+					x88=strToFloat(getArg(0,params))
+					y88=strToFloat(getArg(1,params))
+					z88=strToFloat(getArg(2,params))
+					rotateCamera3D(x88,y88,z88)
+					return none
+				else:
+					return "[Error]: Not implemented."
+			elif action<90:
+				if action==90:
+					beginShape3D()
+					return none
+				elif action==91:
+					endShape3D()
+					return none
+				elif action==92:
+					x92=strToFloat(getArg(0,params))
+					y92=strToFloat(getArg(1,params))
+					z92=strToFloat(getArg(2,params))
+					addVertex3D(x92,y92,z92)
+					return none
+				elif action==93:
+					render()
+					return none
+				else:
+					mode=strToInt(getArg(0,params))
+					translationMode(mode) 
+					return none
+			else:
+				if action==95:
+					mode=strToInt(getArg(0,params))
+					rotationMode(mode) 
+					return none
+				elif action==96:
+					return "[Error]: Not implemented."
+				elif action==97:
+					return "[Error]: Not implemented."
+				elif action==98:
+					return "[Error]: Not implemented."
+				else
+					update()
+					return none
+	else:
+		if action<125
+			if action<105:
+				if action==100:
+					returnToMenu()
+					return none
+				elif action==101:
+					restart()
+					return none
+				elif action==102:
+					setAutostart(true)
+					return none
+				elif action==103:
+					turnOff()
+					return none
+				else:
+					sec=strToInt(getArg(0,params))
+					return none
+			elif action<110:
+				if action==105:
+					value105=strToFloat(getArg(0,params))
+					backlight(value105)
+					return none
+				elif action==106:
+					ms=strToInt(getArg(0,params))
+					delay(ms)
+					return none
+				elif action==107:
+					r107=strToInt(getArg(0,params))
+					g107=strToInt(getArg(1,params))
+					b107=strToInt(getArg(2,params))
+					fill(r107,g107,b107)
+					return none
+				elif action==108:
+					r108=strToInt(getArg(0,params))
+					g108=strToInt(getArg(1,params))
+					b108=strToInt(getArg(2,params))
+					fillHSV(r108,g108,b108)
+					return none
+				else:
+					vec109=getAcceleration()
+					return "[" + vec109.x + "," + vec109.y + "," + vec109.z + "]"
+			elif action<115:
+				if action==110:
+					return getHardwareType()
+				elif action==111:
+					pin111 = strToInt(getArg(0, params))
+					mode111 = strToInt(getArg(1, params))
+					initGPIO(pin111, mode111)
+					return none
+				elif action==112:
+					pin112 = strToInt(getArg(0, params))
+					state112 = strToBool(getArg(1, params))
+					writeGPIO(pin112, state112)
+					return none
+				elif action==113:
+					pin113 = strToInt(getArg(0, params))
+					result113 = readGPIO(pin113)
+					return result113
+				else:
+					pin114 = strToInt(getArg(0, params))
+					nSamples114 = strToInt(getArg(1, params))
+					result114 = readADC(pin114, nSamples114)
+					return result114
+			elif action<120:
+				if action==115:
+					pin115 = strToInt(getArg(0, params))
+					value115 = strToInt(getArg(1, params))
+					writeDAC(pin115, value115)
+					return none
+				elif action==116:
+					pin116 = strToInt(getArg(0, params))
+					dutyCycleValue116 = strToInt(getArg(1, params))
+					writePWM(pin116, dutyCycleValue116)
+					return none
+				elif action==117:
+					freq117 = strToInt(getArg(0, params))
+					setPWMFrequency(freq117)
+					return none
+				elif action==118:
+					res118 = strToInt(getArg(0, params))
+					setPWMDutyCycleResolution(res118)
+					return none
+				else:
+					slaveAddr119 = strToInt(getArg(0, params))
+					result119 = checkI2CAddress(slaveAddr119)
+					return result119
+			else:
+				if action==120:
+					slaveAddr120 = strToInt(getArg(0, params))
+					byteAddr120 = strToInt(getArg(1, params))
+					data120 = strToInt(getArg(2, params))
+					writeI2CByte(slaveAddr120, byteAddr120, data120)
+					return none
+				elif action==121:
+					slaveAddr121 = strToInt(getArg(0, params))
+					byteAddr121 = strToInt(getArg(1, params))
+					data121 = strToInt(getArg(2, params))
+					writeI2CInt(slaveAddr121, byteAddr121, data121)
+					return none
+				elif action==122:
+					slaveAddr122 = strToInt(getArg(0, params))
+					byteAddr122 = strToInt(getArg(1, params))
+					data122 = strToInt(getArg(2, params))
+					writeI2CLong(slaveAddr122, byteAddr122, data122)
+					return none
+				elif action==123:
+					slaveAddr123 = strToInt(getArg(0, params))
+					byteAddr123 = strToInt(getArg(1, params))
+					size123 = strToInt(getArg(2, params))
+					data123 = getArg(3, params)  # Assuming data is a list
+					writeI2C(slaveAddr123, byteAddr123, size123, data123)
+					return none
+				else:
+					slaveAddr124 = strToInt(getArg(0, params))
+					byteAddr124 = strToInt(getArg(1, params))
+					result124 = readI2CByte(slaveAddr124, byteAddr124)
+					return result124
+		elif action<150
+			if action<130:
+				if action==125:
+					slaveAddr125 = strToInt(getArg(0, params))
+					byteAddr125 = strToInt(getArg(1, params))
+					result125 = readI2CInt(slaveAddr125, byteAddr125)
+					return result125
+				elif action==126:
+					slaveAddr126 = strToInt(getArg(0, params))
+					byteAddr126 = strToInt(getArg(1, params))
+					result126 = readI2CLong(slaveAddr126, byteAddr126)
+					return result126
+				elif action==127:
+					slaveAddr127 = strToInt(getArg(0, params))
+					byteAddr127 = strToInt(getArg(1, params))
+					size127 = strToInt(getArg(2, params))
+					readI2C(slaveAddr127, byteAddr127, size127)
+					return none
+				elif action==128:
+					result128 = getI2CByte()
+					return result128
+				else:
+					result129 = getI2CInt()
+					return result129
+			elif action<135:
+				if action==130:
+					result130 = getI2CLong()
+					return result130
+				elif action==131:
+					index131 = strToInt(getArg(0, params))
+					setI2CReadBufferIndex(index131)
+					return none
+				elif action==132:
+					size132 = strToInt(getArg(0, params))
+					setI2CByteAddrSize(size132)
+					return none
+				elif action==133:
+					result133 = getI2CByteAddrSize()
+					return result133
+				else:
+					setI2CBigEndian()
+					return none
+			elif action<140:
+				if action==135:
+					setI2CLittleEndian()
+					return none
+				elif action==136:
+					pin136 = strToInt(getArg(0, params))
+					ledsCount136 = strToInt(getArg(1, params))
+					ledType136 = strToInt(getArg(2, params))
+					initDigitalLeds(pin136, ledsCount136, ledType136)
+					return none
+				elif action==137:
+					mode137 = strToInt(getArg(0, params))
+					setDigitalLedMode(mode137)
+					return none
+				elif action==138:
+					ledNr138 = strToInt(getArg(0, params))
+					r138 = strToInt(getArg(1, params))
+					g138 = strToInt(getArg(2, params))
+					b138 = strToInt(getArg(3, params))
+					setDigitalLed(ledNr138, r138, g138, b138)
+					return none
+				else:
+					applyDigitalLeds()
+					return none
+			elif action<145:
+				if action==140:
+					pinNrTx140 = strToInt(getArg(0, params))
+					pinNrRx140 = strToInt(getArg(1, params))
+					baudrate140 = strToInt(getArg(2, params))
+					initUART(pinNrTx140, pinNrRx140, baudrate140)
+					return none
+				elif action==141:
+					dataBits141 = strToInt(getArg(0, params))
+					parity141 = strToInt(getArg(1, params))
+					stopBits141 = strToInt(getArg(2, params))
+					configUART(dataBits141, parity141, stopBits141)
+					return none
+				elif action==142:
+					result142 = getUARTDataLength()
+					return result142
+				elif action==143:
+					size143 = strToInt(getArg(0, params))
+					result143 = readUART(size143)
+					return result143
+				else:
+					result144 = readLineUART()
+					return result144
+			else:
+				if action==145:
+					size145 = strToInt(getArg(0, params))
+					data145 = getArg(1, params)  # Assuming data is a list
+					writeUART(size145, data145)
+					return none
+				elif action==146:
+					data146 = getArg(0, params)  # Assuming data is a list
+					writeLineUART(data146)
+					return none
+				elif action==147:
+					mode147 = strToInt(getArg(0, params))
+					speed147 = strToInt(getArg(1, params))
+					initSPI(mode147, speed147)
+					return none
+				elif action==148:
+					size148 = strToInt(getArg(0, params))
+					data148 = getArg(1, params)  # Assuming data is a list
+					writeSPI(size148, data148)
+					return none
+				else:
+					size149 = strToInt(getArg(0, params))
+					readSPI(size149)
+					return none
+		else:
+			if action<155:
+				if action==150:
+					size150 = strToInt(getArg(0, params))
+					txData150 = getArg(1, params)  # Assuming txData is a list
+					transferSPI(size150, txData150)
+					return none
+				elif action==151:
+					result151 = getSPIByte()
+					return result151
+				elif action==152:
+					result152 = getSPIInt()
+					return result152
+				elif action==153:
+					result153 = getSPILong()
+					return result153
+				else:
+					index154 = strToInt(getArg(0, params))
+					setSPIReadBufferIndex(index154)
+					return none
+			else:
+				if action==155:
+					pinNr155 = strToInt(getArg(0, params))
+					initPulseCounter(pinNr155)
+					return none
+				elif action==156:
+					pinNr156 = strToInt(getArg(0, params))
+					result156 = readPulseCounter(pinNr156)
+					return result156
+				elif action==157:
+					pinNr157 = strToInt(getArg(0, params))
+					resetPulseCounter(pinNr157)
+					return none
+				else:
+					return "[Error]: Unknown request: " + action
+
+dt:dateTime
+executing=false
+def onDraw():
+	if hasMQTTMessage() and flushed and not executing:
+		executing=true
+		data=getMQTTData()
+		switch_flag=strSubstring(data,0,1)
+		tag=strSubstring(data,1,6)
+		update()
+		if (not isEqual(tag,exec)) and (not isEqual(tag,test)):
+			executing=false
+			return
+		if isEqual(tag,test):
+			dt.now()
+			startSec=dt.getSecond()
+			startMs=dt.getMillis()
+
+		drawi=0
+		offset=0
+		while data[drawi]!='~':
+			offset+=1
+			drawi+=1
+		drawi+=1
+
+		lengthStr=strSubstring(data,7,offset)
+		dataLength=strToInt(lengthStr)
+		if strLen(data)!=dataLength + offset + 2:
+			publishMQTT(publishTopic,switch_flag + send_prev)
+			executing=false
+			return
+		publishMQTT(publishTopic,switch_flag + send_next)
+		returned=false	 
+		while drawi<dataLength + offset+1:
+			actionStr:byte[2]
+			argCountStr:byte[1]
+			actionStr[0]=data[drawi]
+			actionStr[1]=data[drawi+1]
+			argCountStr[0]=data[drawi+2]
+
+			action=hexToByte(actionStr) 
+			argCount=strToInt(argCountStr)
+
+
+			drawi+=4
+
+			params:byte[MAX_PARAM]
+			
+			count=0
+			k=0
+			while count<argCount && k<MAX_PARAM && drawi<dataLength + offset+1:
+				params[k]=data[drawi]
+				if data[drawi]=='~':
+					count++
+				k+=1
+				drawi+=1
+			while k<MAX_PARAM:
+				params[k]=0
+				k+=1
+			
+			answer=matchRequest(action,params)
+			# if isEqual(strSubstring(answer,0,7),"[Error]"):
+			#	 returnToMenu()
+			if not isEqual(answer,none):
+				if isEqual(tag,test):
+					dt.now()
+					endSec=dt.getSecond()
+					endMs=dt.getMillis()
+					execDiff=1000 * (endSec - startSec) + endMs - startMs
+					publishMQTT(mainTopic,execDiff)
+				returned=true
+				publishMQTT(publishTopic,switch_flag + success + answer)
+		
+		if not returned:
+			if isEqual(tag,test):
+				dt.now()
+				endSec=dt.getSecond()
+				endMs=dt.getMillis()
+				execDiff=1000 * (endSec - startSec) + endMs - startMs
+				publishMQTT(publishTopic,execDiff)
+			else:
+				publishMQTT(publishTopic,switch_flag + success)
+		executing=false

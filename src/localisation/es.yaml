@@ -1,0 +1,181 @@
+# Translations for WebTP's GUI
+top-bar:
+  start-button-hover: Ejecutar
+  stop-button-hover: Detener
+  export-button-hover: Exportar código
+  connect-button-usb-hover: Conectar dispositivo por USB
+  connect-button-bluetooth-hover: Conectar dispositivo por Bluetooth
+  flash-button-hover: Flashear dispositivo conectado
+  disconnect-button-hover: Deconectar dispositivo
+  share-code: Compartir código mediante enlace
+  share-code-success: Enlace copiado al portapapeles
+  share-code-warning: El enlace es demasiado largo y puede que no sea compatible con el navegador.
+  report-bug: Informar de un error
+  database-remove-hover: "Eliminar bases de datos"
+  database-remove-dialog: "¿Estás seguro de que deseas eliminar el contenido de la base de datos? Esta acción no se puede deshacer."
+
+options-bar:
+  device: Dispositivo
+  language: Idioma
+  program-save: Guardar programa
+  program-load: Abrir programa
+  dark-mode: Modo oscuro
+  error-messages: Mensajes de error mejorados
+  error-messages-tooltip: |
+    **TigerPython:**\
+    Verifica el código Python antes de la ejecución y señala errores.\
+    \
+    **FriendlyTraceback:**\
+    Una biblioteca que complementa los mensajes de error de Python con explicaciones.
+  layout:
+    name: Diseño
+    standard: Estándar
+    alt: Diseño Alternativo
+    no-canvas: Sin Lienzo
+    mobile: Móvil
+    mobile-no-canvas: Móvil Sin Lienzo
+  info-page: Información
+  add-file: Agregar un archivo adicional
+  clear-files: Borrar los archivos adicionales
+  clear-files-confirm: "¿Estás seguro de que deseas eliminar archivos adicionales? Esta acción no se puede deshacer."
+  voice-assistant: Asistente de Voz
+  voice-velocity: Velocidad de Habla
+  advanced-settings: Configuración avanzada
+  developer-settings: Configuración de desarrollador
+  export-config: Copiar configuración
+  consent: Datos de usuario
+  consent-title: ¡Ayúdanos a mejorar WebTigerPython!
+  consent-tooltip:
+    Al confirmar, acepta la recopilación de datos de uso, que incluye el código que escribe y
+    cualquier mensaje de error generado. Estos datos se utilizan para mejorar la aplicación,
+    optimizar su experiencia de programación y realizar investigaciones. Le aseguramos que sus
+    datos serán anonimizados, mantenidos seguros y no serán compartidos con terceros. Puede revocar
+    su consentimiento en cualquier momento en la configuración.
+  wtp-tooltip: |
+    WebEduPy y WebTigerPython son dos IDE para la programación en Python. Mientras que WebEduPy utiliza Python estándar, WebTigerPython utiliza un dialecto de Python con dos diferencias principales respecto al Python estándar:
+    - Soporta el bucle repeat.
+    - Las entradas se convierten automáticamente al tipo apropiado.
+
+info-page:
+  title: Información sobre WebTigerPython
+  text: WebTigerPython es un entorno de programación amigable para estudiantes para el lenguaje de programación Python.
+  close: Cerrar
+  links:
+    title: Material relacionado
+    user-docs: Documentación
+    python-online: Aprende a programar en Python (en inglés y en alemán)
+    iframe: Integrar WebTP como iframe
+    url-arguments: Personaliza WebTP con argumentos URL
+    teachers: Información para docentes
+  features:
+    title: Características
+    turtle: Turtle (gturtle & Python turtle)
+    gpanel: gpanel
+    robotics: Robótica (micro:bit / calliopemini)
+    errors: Mensajes de error mejorados (Tiger-Python-Parser / friendly-traceback)
+    pyodide: Paquetes de Pyodide incluyendo matplotlib, numpy y scipy
+    contact:
+      title: Contacto
+      text: "Por favor envíe comentarios y solicitudes a la siguiente dirección de correo electrónico: contact (at) tigerpython.ch "
+    credits:
+      title: Tecnologías utilizadas
+    copyright:
+      title: Copyright
+    text: |
+      La aplicación está siendo desarrollada activamente por el ABZ de la ETH de Zúrich. El uso de la aplicación es gratuito. El código fuente está [disponible aquí](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) y se publica bajo la Mozilla Public License v2.
+
+canvas:
+  canvas: Ventana gráfica
+  robotic: Robótica
+
+UI-error:
+  file-type-error: Solo se permiten archivos Python
+  file-upload-failed: Error al cargar el archivo
+
+UI-dialog:
+  bug-report-title: Informar de un error.
+  bug-report-description: Describa lo que intentaba hacer, luego describa el comportamiento esperado y lo que realmente sucedió. Si desea decibir actualizaciones sobre el error, proporcione su dirección de correo electrónico. El código y el registro de la consola se adjuntarán al informe.
+  bug-report-title-tag: Título
+  bug-report-description-tag: Descripción
+  bug-report-email-tag: Correo electrónico
+  input-int: ¡La entrada debe ser un integer!
+  input-float: ¡La entrada debe ser un float!
+  not-empty: ¡El campo no puede estar vacío!
+  enter-file-name: Introduzca el nombre del archivo
+  confirm: Confirmar
+  abort: Abortar
+  bug-report-success: ¡Gracias! Su informe ha sido enviado.
+  yes: Sí
+  no: No
+
+device:
+  flashing: Flasheando código en el dispositivo.
+  already-flashing-error: Ya se está flasheando.
+  no-webusb-support: "WebUSB no está permitido en este navegador. Para verificar qué navegadores son compatibles, consulte [aquí](https://developer.mozilla.org/en-US/docs/Web/API/USB)"
+  no-serial-support: "Web Serial no está permitido en este navegador. Para verificar qué navegadores son compatibles, consulte [aquí](https://developer.mozilla.org/en-US/docs/Web/API/Serial)"
+  no-device-selected: No se ha seleccionado ningún dispositivo.
+  connection-failed: Fallo al conectar.
+  connection-success: Conexión exitosa al dispositivo.
+  multiple-devices: Hay varios dispositivos conectados. Por favor, desconecte uno de los dispositivos.
+  no-space: Límite de espacio excedido. Reduce el tamaño de tu código o usa menos importaciones para que quepa en el dispositivo.
+  flash-success: Flasheo exitoso
+  flash-failure: Fallo en el flasheo
+  enter-number: "Ingresa el número que aparece en la Oxocard. \n  > PAIRING > DONE "
+  connecting: Conectando con Oxocard
+  sucess: Conectado exitosamente al dispositivo
+  not-connected: No conectado al dispositivo
+
+pyodide:
+  execution-failed: Error en la ejecución de Python
+  already-running: Python ya está en ejecución.
+  not-loaded: Python aún no se ha cargado.
+  loaded: Python cargado
+  loaded-failed: Error al cargar Python
+  mutex-modules: "No se pueden usar más de uno de los siguientes módulos al mismo tiempo: { modules }"
+  loading: Cargando Python
+  music-loading: Cargando music
+  debugger-and-async: El debugger no se puede usar con el módulo { module }
+
+python-error:
+  error: ¡ERROR!
+  error-in-line: Error en la línea numero
+  error-this-line: Error en esta línea
+
+console:
+  copy-button-hover: Copiar
+  copy-success: ¡Copiado!
+  program-cancelled: Programa cancelado
+  read-output: Leer en voz alta
+  stop-read: Detener audio
+  logo-support: Apoyado por
+
+microbit:
+  not-loaded: MicroPython no se ha cargado
+
+root-roboter:
+  bluetooth-required: Este navegador no admite Bluetooth
+  outdated: Tu versión del robot está desactualizada. Algunas funciones están limitadas.
+
+cursoractivity:
+  open-bracket: corchete de apertura
+  close-bracket: corchete de cierre
+  colon: dos puntos
+  open-curly-bracket: llave de apertura
+  close-curly-bracket: llave de cierre
+  comma: coma
+  quotation-mark: comillas
+  tab: tabulador
+  apostrophe: apóstrofe
+  slash: barra
+  hyphen: guion
+  open-square-bracket: corchete cuadrado de apertura
+  close-square-bracket: corchete cuadrado de cierre
+  backslash: barra invertida
+  pipe: barra vertical
+  caret: acento circunflejo
+  asterisk: asterisco
+  equals: igual
+  less-than: menor que
+  greater-than: mayor que
+  exclamation: signo de exclamación
+  tilde: tilde

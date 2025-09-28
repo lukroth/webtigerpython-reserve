@@ -1,0 +1,195 @@
+# Translations for WebTJ's GUI
+top-bar:
+  start-button-hover: Exécuter
+  stop-button-hover: Arrêter
+  export-button-hover: Exporter code
+  connect-button-usb-hover: Connecter usb
+  connect-button-bluetooth-hover: Connecter Bluetooth
+  flash-button-hover: Flasher sur l'appareil connecté
+  disconnect-button-hover: Déconnecter l'appareil
+  report-bug: Rapport d'erreur
+  share-code: Partager code avec un lien
+  share-code-success: Lien copié dans le clipboard
+  share-code-warning: Le lien est long et pourrait ne pas être pris en charge par le navigateur.
+  database-remove-hover: "Supprimer des bases de données"
+  database-remove-dialog: "Êtes-vous sûr de vouloir supprimer le contenu de la base de données ? Cette action ne peut pas être annulée."
+
+options-bar:
+  device: Appareil
+  language: Langue
+  program-save: Enregistrer le programme
+  program-load: Ouvrir un programme
+  dark-mode: Mode sombre
+  error-messages: Messages d'erreur améliorés
+  error-messages-tooltip: |
+    **TigerPython :**\
+    Vérifie le code pour détecter des erreurs avant l'exécution et fournit des retours. \
+    \
+    **FriendlyTraceback :**\
+    Une bibliothèque qui améliore les erreurs d'exécution de Python avec des explications.
+  layout:
+    name: Layout
+    standard: Standard
+    alt: Layout Alternatif
+    no-canvas: Sans toile
+    mobile: Mobile
+    mobile-no-canvas: Mobile sans toile
+  info-page: Information
+  add-file: Ajouter un fichier supplémentaire
+  clear-files: Supprimer les fichiers supplémentaires
+  clear-files-confirm: "Êtes-vous sûr de vouloir supprimer des fichiers supplémentaires ? Cette action ne peut pas être annulée."
+  voice-assistant: Assistant Vocal
+  voice-velocity: Vitesse de Parole
+  advanced-settings: Paramètres avancés
+  developer-settings: Paramètres développeur
+  export-config: Copier la configuration
+  consent: Données utilisateur
+  consent-title: Aidez-nous à améliorer WebTigerPython !
+  consent-tooltip:
+    En confirmant, vous acceptez la collecte de données d'utilisation, qui comprend le code que vous écrivez et
+    tous les messages d'erreur générés. Ces données sont utilisées pour améliorer l'application, optimiser votre
+    expérience de programmation et mener des recherches. Nous vous assurons que vos données seront anonymisées,
+    conservées en toute sécurité et ne seront pas partagées avec des tiers. Vous pouvez révoquer votre consentement
+    à tout moment dans les paramètres.
+  wtp-tooltip: |
+    WebEduPy et WebTigerPython sont deux IDE pour la programmation Python. Alors que WebEduPy utilise le Python standard, WebTigerPython utilise un dialecte Python avec deux principales différences par rapport au Python standard :
+    - Il prend en charge la boucle repeat.
+    - Les entrées sont automatiquement converties au type approprié.
+info-page:
+  title: Informations à propos de WebTigerPython
+  text: WebTigerJython est un environnement de programmation facile à utiliser pour le langage de programmation Python.
+  close: Fermer
+  links:
+    title: Matériel connexe
+    user-docs: Documentation
+    python-online: Apprendre à programmer (anglais)
+    iframe: Intégrer WTP dans une iframe
+    url-arguments: Costumiser WTP avec des arguments d'URL
+    teachers: Informations pour les enseignants
+  features:
+    title: Features
+    turtle: Turtle (gturtle & Python turtle)
+    gpanel: gpanel
+    robotics: Robotique (micro:bit / calliopemini)
+    errors: Messages d'erreur améliorés (Tiger-Python-Parser / friendly-traceback)
+    pyodide: Pyodide packages inclus matplotlib, numpy et scipy
+  contact:
+    title: Contact
+    text: "Veuillez envoyer vos commentaires et demandes à l'adresse e-mail suivante : contact (at) tigerpython.ch"
+  credits:
+    title: Technologies utilisées
+  copyright:
+    title: Copyright
+    text: |
+      L'application est activement développée par l'ABZ de l'ETH Zurich. L'utilisation de l'application est gratuite. Le code source est [disponible ici](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) et est publié sous la Mozilla Public License v2.
+
+canvas:
+  canvas: Toile
+  robotic: Robotique
+
+UI-error:
+  file-type-error: Seuls les fichiers Python sont autorisés.
+  file-upload-failed: Échec du téléchargement de fichier.
+
+UI-dialog:
+  bug-report-title: Rapport d'erreur
+  bug-report-description: Décrivez ce que vous vouliez faire, puis ce que vous attendiez et ce qui s'est réellement passé. Si vous souhaitez être tenu au courant de l'évolution de ce bogue, veuillez indiquer votre adresse électronique. Le code et le journal de la console seront joints au rapport.
+  bug-report-title-tag: Titre
+  bug-report-description-tag: Description
+  bug-report-email-tag: E-mail
+  input-int: L'entrée doit être un integer !
+  input-float: L'entrée doit être un float !
+  not-empty: Le champ ne peut pas être vide !
+  enter-file-name: Entrez le nom du fichier
+  confirm: Confirmer
+  abort: Annuler
+  bug-report-success: Merci! Votre rapport a été envoyé.
+  yes: Oui
+  no: Non
+
+device:
+  flashing: Flashing code sur l'appareil.
+  already-flashing-error: Déjà en train de flasher
+  no-webusb-support: WebUSB n'est pas supporté par ce navigateur, vérifiez [ici](https://developer.mozilla.org/en-US/docs/Web/API/USB) pour les navigateurs compatibles
+  no-serial-support: Web Serial n'est pas supporté par ce navigateur, vérifiez [ici](https://developer.mozilla.org/en-US/docs/Web/API/Serial) pour les navigateurs compatibles
+  no-device-selected: Aucun appareil n'est sélectionné
+  connection-failed: Échec de la connexion
+  connection-success: Connecté avec succès à l'appareil.
+  multiple-devices: Plusieurs appareils sont connectés. Veuillez déconnecter un des appareils.
+  no-space: Limite d'espace dépassée. Raccourcissez votre code ou utilisez moins d'importations pour qu'il tienne sur l'appareil.
+  flash-success: Flashage réussi
+  flash-failure: Échec du flashage
+  device: "Saisis le numéro affiché sur la Oxocard. \n  > PAIRING > DONE "
+  connecting: Connexion à Oxocard en cours
+  sucess: Connecté avec succès à l'appareil
+  not-connected: Non connecté à l’appareil
+
+pyodide:
+  execution-failed: Échec de l'exécution de Python
+  already-running: Python est déjà en cours d'exécution
+  not-loaded: Python not loaded yet
+  loaded: Python chargé
+  loaded-failed: Échec du chargement de Python
+  mutex-modules: "Impossible d'utiliser plus d'un des modules suivants en même temps : { modules }"
+  loading: Chargement de Python
+  music-loading: Chargement de music
+  debugger-and-async: Le debugger ne peut pas être utilisé avec le module { module }
+
+python-error:
+  error: ERREUR!
+  error-in-line: L'erreur se trouve dans la ligne no
+  error-this-line: L'erreur peut être trouvée dans cette ligne
+
+console:
+  copy-button-hover: Copier
+  copy-success: Copié !
+  program-cancelled: Programme annulé
+  read-output: Lire à haute voix
+  stop-read: Arrêter l'audio
+  logo-support: Soutenu par
+
+microbit:
+  not-loaded: MicroPython non chargé
+
+root-roboter:
+  bluetooth-required: Ce navigateur ne prend pas en charge le Bluetooth
+  outdated: Ta version du robot est obsolète. Certaines fonctions sont limitées.
+
+robotic-simulator:
+  hand: Attraper le robot ou des objets
+  move: Changer la position du robot ou des objets
+  rotate: Changer la rotation du robot ou des objets
+  pen: Dessiner des lignes sombres
+  moveblock: Ajouter des blocs mobiles
+  immovableblock: Ajouter des blocs immobiles
+  wall: Ajouter des murs immobiles
+  eraser: Effacer des lignes ou des objets
+  clear: Supprimer toutes les lignes et objets
+  grow: Augmenter la taille du robot
+  shrink: Réduire la taille du robot
+  save: Enregistrer l'environnement actuel dans un fichier
+  load: Charger un environnement à partir d'un fichier
+
+cursoractivity:
+  open-bracket: crochet ouvert
+  close-bracket: crochet fermé
+  colon: deux-points
+  open-curly-bracket: accolade ouvrante
+  close-curly-bracket: accolade fermante
+  comma: virgule
+  quotation-mark: guillemet
+  tab: tabulation
+  apostrophe: apostrophe
+  slash: barre oblique
+  hyphen: tiret
+  open-square-bracket: crochet carré ouvert
+  close-square-bracket: crochet carré fermé
+  backslash: barre oblique inversée
+  pipe: barre verticale
+  caret: accent circonflexe
+  asterisk: astérisque
+  equals: égal
+  less-than: inférieur à
+  greater-than: supérieur à
+  exclamation: point d'exclamation
+  tilde: tilde

@@ -1,0 +1,44 @@
+.DS_Store
+node_modules/
+/dist
+/dev-dist
+/coverage
+
+**/python_package.tar.gz
+__pycache__
+
+.dwtoken
+
+# local env files
+.env.local
+.env.*.local
+*.nix
+.envrc
+.direnv
+
+# Log files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor directories and files
+.idea
+.vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

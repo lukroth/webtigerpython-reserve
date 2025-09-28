@@ -1,0 +1,211 @@
+# Translations for WebTP's GUI
+top-bar:
+  start-button-hover: Spusti
+  stop-button-hover: Zastav
+  export-button-hover: Exportovať kód
+  connect-button-usb-hover: Spojiť sa s USB zariadením
+  flash-button-hover: Naprogramovať USB zariadenie
+  disconnect-button-hover: Odpojiť zariadenie
+  share-code: Zdieľať kód pomocou odkazu
+  share-code-success: Odkaz skopírovaný do schránky
+  share-code-warning: Odkaz môže byť príliš dlhý na to, aby ho prehliadač podporoval
+  report-bug: Oznámiť chybu
+  debug: Spustiť v režime ladenia
+  debug-step: Krok
+  debug-breakpoint: Pokračuj po bod zlomu
+  database-remove-hover: "Odstrániť databázy"
+  database-remove-dialog: "Ste si istí, že chcete odstrániť obsah databázy? Túto akciu nie je možné zrušiť."
+
+options-bar:
+  device: Zariadenie
+  language: Jazyk
+  program-save: Ulož program
+  program-load: Načítaj program
+  dark-mode: Tmavý režim
+  error-messages: Rozšírené chybové správy
+  error-messages-tooltip: |
+    **TigerPython:**\
+    Pred tým, ako spustí kód, skontroluje, či neobsahuje chyby a poskytne o tom informácie.
+    \
+    **FriendlyTraceback:**\
+    Knižnica, ktorá dopĺňa vysvetlenia do chýb, ktoré sa vyskytujú počas behu pythonového programu.
+  layout:
+    name: Rozloženie
+    standard: Štandardné
+    alt: Alternatívne rozloženie
+    no-canvas: Bez plátna
+    mobile: Mobilné
+    mobile-no-canvas: Mobilné bez plátna
+  info-page: Informácie
+  add-file: Pridať ďalší súbor
+  clear-files: Vyčistiť dodatočné súbory
+  clear-files-confirm: "Ste si istí, že chcete odstrániť ďalšie súbory? Túto akciu nie je možné zrušiť."
+  voice-assistant: Hlasový asistent
+  voice-velocity: Rýchlosť reči
+  advanced-settings: Pokročilé nastavenia
+  developer-settings: Nastavenia pre vývojárov
+  export-config: Skopíruj nastavenia
+  consent: Údaje používateľov
+  consent-title: Pomôžte nám zlepšiť WebTigerPython!
+  consent-tooltip:
+    Potvrdením súhlasíte so zhromažďovaním údajov o používaní, ktoré zahŕňajú kód, ktorý píšete, a
+    akékoľvek vygenerované chybové správy. Tieto údaje sa používajú na zlepšenie aplikácie,
+    optimalizáciu vášho programátorského zážitku a výskum. Uisťujeme vás, že vaše údaje budú
+    anonymizované, bezpečne uložené a nebudú zdieľané s tretími stranami. Svoj súhlas môžete kedykoľvek odvolať v nastaveniach.
+  wtp-tooltip: |
+    WebEduPy a WebTigerPython sú dve IDE pre programovanie v Pythone. Zatiaľ čo WebEduPy používa štandardný Python, WebTigerPython používa Python dialekt s dvoma hlavnými rozdielmi od štandardného Pythona:
+    - Podporuje repeat cyklus.
+    - Vstupy sa automaticky prevádzajú na vhodný typ.
+
+info-page:
+  title: Informácie o WebTigerPython
+  text: WebTigerPython je programátorské prostredie pre programovací jazyk Python vhodné pre študentov.
+  close: Zavrieť
+  links:
+    title: Súvisiaci materiál
+    user-docs: Dokumentácia
+    python-online: Ako sa naučiť programovať v Pythone
+    iframe: Vlož WebTP ako iframe
+    url-arguments: Prispôsob WebTP pomocou URL argumentov
+    teachers: Informácie pre učiteľov
+  features:
+    title: Vlastnosti
+    turtle: Korytnačka (gturtle & Python turtle)
+    gpanel: gpanel
+    robotics: Robotika (micro:bit / calliopemini)
+    errors: Rozšírené chybové správy (Tiger-Python-Parser / friendly-traceback)
+    pyodide: Pyodide balíky vrátane matplotlib, numpy a scipy
+  contact:
+    title: Kontakt
+    text: "Prosím pošlite Vašu spätnú väzbu a návry na nasledovnú e-mailovú adresu: contact (at) tigerpython.ch"
+  credits:
+    title: Kredit
+  copyright:
+    title: Copyright
+    text: |
+      Aplikáciu aktívne vyvíja ABZ ETH Zürich. Používanie aplikácie je bezplatné. Zdrojový kód je [dostupný tu](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) a je publikovaný pod licenciou Mozilla Public License v2.
+
+canvas:
+  canvas: Plátno
+  robotic: Robotika
+
+tutorial:
+  draganddrop: Presunúť do editora
+  return: Späť
+  404: Stránka nebola nájdená
+  lang-not-available: Dokumentácia nie je k dispozícii v tomto jazyku
+
+UI-error:
+  file-type-error: Môžu sa použiť iba pythonové súbory
+  file-upload-failed: Nepodarilo sa nahrať súbor
+
+UI-dialog:
+  bug-report-title: Oznámenie o chybe
+  bug-report-description: Popíšte, čo ste chceli spraviť. Potom popíšte, čo ste očakávali, že sa stane a čo sa naozaj stalo. Ak chcete dostatávať informácie o tejto chybe, prosím uveďťe aj vašu emailovú adresu. Kód a záznamy z konzoly budú pripojené k tomuto oznámeniu.
+  bug-report-title-tag: Nadpis
+  bug-report-description-tag: Popis
+  bug-report-email-tag: Email
+  input-int: Vstup musí byť celé číslo
+  input-float: Vstup musí byť číslo s desatinnou čiarkou
+  not-empty: Pole nesmie byť prázdne
+  enter-file-name: Zadajte meno súboru
+  which-calliope: Ktorý Calliope máte?
+  confirm: Potvrdiť
+  abort: Zrušiť
+  bug-report-success: Ďakujeme, že ste poslali Vaše oznámenie o chybe!
+  yes: Áno
+  no: Nie
+
+device:
+  flashing: Programovanie zariadenia.
+  already-flashing-error: Programovanie už prebieha
+  no-webusb-support: Tento prehliadač nepodporuje WebUSB, [tu](https://developer.mozilla.org/en-US/docs/Web/API/USB) nájdete zoznam kompatibilných prehliadačov
+  no-serial-support: Tento prehliadač nepodporuje Web Serial, [tu](https://developer.mozilla.org/en-US/docs/Web/API/Serial) nájdete zoznam kompatibilných prehliadačov
+  no-device-selected: Nenašlo sa žiadne zariadenie
+  connection-failed: Nepodarilo sa pripojiť
+  connection-success: Zariadenie sa úspešne pripojilo
+  multiple-devices: Je pripojených viacero zariadení. Prosím odpojte jedno z nich.
+  no-space: Na zariadení nie je dosť miesta. Skráťte Váš program alebo použite menej knižníc, aby sa Váš program zmestil na zariadenie.
+  flash-success: Programovanie prebehlo úspešne
+  flash-failure: Programovanie sa nepodarilo
+  enter-number: "Zadajte číslo na Vašej Oxocard.\n  > PAIRING > DONE "
+  connecting: Prípajam sa k zariadeniu
+  sucess: Pripojenie prebehlo úspešne
+  fail: Nepodarilo sa pripojiť k zariadeniu.
+  not-connected: Nie je pripojené žiadne zariadenie
+
+pyodide:
+  execution-failed: Nepodarilo sa spustiť Python
+  already-running: Python už beží
+  not-loaded: Python ešte nie je načítaný
+  loaded: Python je načítaný
+  loaded-failed: Nepodarilo sa načítať Python
+  mutex-modules: "Nie je možné súčasne používať viac ako jeden z nasledujúcich modulov: { modules }"
+  loading: Načítavam Python
+  music-loading: Načítavam music
+  debugger-and-async: Debugger nie je možné použiť s modulom { module }
+
+python-error:
+  error: CHYBA!
+  error-in-line: Chyba je na riadku číslo
+  error-this-line: Chyba je na tomto riadku
+
+console:
+  copy-button-hover: Skopíruj
+  copy-success: Skopírované!
+  program-cancelled: Beh programu bol zrušený
+  read-output: Prečítaj nahlas
+  stop-read: Zastav zvuk
+  logo-support: Podporované prostredníctvom
+
+microbit:
+  not-loaded: MicroPython nie je načítaný
+
+microcomputer-simulator:
+  start: Spusti simulátor
+  stop: Zastav simulátor
+  mute: Zapni zvuk simulátora
+  unmute: Zapni zvuk simulátora
+  hide-robotic: Skry simulátor robota
+  show-robotic: Zobraz simulátor robota
+
+robotic-simulator:
+  hand: Chyť robota alebo objekty
+  move: Zmeň polohu robota alebo objektov
+  rotate: Zmeň otočenie robota alebo objektov
+  pen: Kresli tmavé čiary
+  moveblock: Pridaj pohyblivé bloky
+  immovableblock: Pridaj nepohyblivé bloky
+  wall: Pridaj nepohyblivé steny
+  eraser: Zmaž čiary alebo objekty
+  clear: Zmať všetky čiary a objekty
+  clear-prompt: Naozaj chcete zmazať všetky čiary a objekty?
+  grow: Zväčši veľkosť robota
+  shrink: Zmenši veľkosť robota
+  save: Ulož aktuálne prostredie do súboru
+  load: Načítaj aktuálne prostredie zo súboru
+  playground-size: Zmeň veľkosť prostredia
+
+cursoractivity:
+  open-bracket: ľavá zátvorka
+  close-bracket: pravá zátvorka
+  colon: dvojbodka
+  open-curly-bracket: ľavá zložená zátvorka
+  close-curly-bracket: pravá zložená zátvorka
+  comma: čiarka
+  quotation-mark: otáznik
+  tab: tabulátor
+  apostrophe: apostrof
+  slash: lomka
+  hyphen: pomlčka
+  open-square-bracket: ľavá hranatá zátvorka
+  close-square-bracket: pravá hranatá zátvorka
+  backslash: opačné lomítko
+  pipe: zvislá čiara
+  caret: vokáň
+  asterisk: hviezdička
+  equals: rovná sa
+  less-than: menej ako
+  greater-than: viac ako
+  exclamation: výkričník
+  tilde: vlnovka

@@ -1,0 +1,41 @@
+FROM mcr.microsoft.com/playwright:v1.54.0-noble
+
+
+WORKDIR /app
+
+ARG CI_DOT_ENV
+ENV CI_DOT_ENV=${CI_DOT_ENV}
+ARG VANILLA_PYTHON
+ENV VANILLA_PYTHON=${VANILLA_PYTHON}
+RUN echo -n "${CI_DOT_ENV}" | base64 -d > /app/.env
+RUN echo "VITE_VANILLA_PYTHON=${VANILLA_PYTHON}" >> /app/.env
+RUN cat /app/.env
+
+RUN apt-get update && \
+  apt-get install --no-install-recommends -y \
+  bash \
+  python3 \
+  python3-pip \
+  python3-venv \
+  python-is-python3
+
+
+RUN python -m venv /opt/venv
+# Enable venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# a few environment variables to make NPM installs easier
+# good colors for most applications
+ENV TERM=xterm
+# avoid million NPM install messages
+ENV npm_config_loglevel=warn
+# allow installing when the main user is root
+ENV npm_config_unsafe_perm=true
+
+ADD . .
+# Setup Tests
+RUN npm run setup && \
+  npx playwright install
+
+# Run Tests
+RUN npm run playwrightprod

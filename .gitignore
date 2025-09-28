@@ -1,11 +1,22 @@
 .DS_Store
-node_modules
+node_modules/
 /dist
+/dev-dist
+/coverage
 
+**/python_package.tar.gz
+**/available_assets.json
+__pycache__
+
+.dwtoken
 
 # local env files
+.env
 .env.local
 .env.*.local
+*.nix
+.envrc
+.direnv
 
 # Log files
 npm-debug.log*
@@ -15,9 +26,12 @@ pnpm-debug.log*
 
 # Editor directories and files
 .idea
-.vscode
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

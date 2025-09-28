@@ -1,0 +1,71 @@
+stages:
+  - test
+  - build
+  - trigger_deployment
+
+variables:
+  MY_APP_IMAGE_REGISTRY: wtp # i.e. docker.io
+  MY_APP_IMAGE_NAME: wtp # used for the dockerimage
+  GIT_SUBMODULE_STRATEGY: recursive
+
+build-wtp:
+  stage: build
+  only: ["main", "develop"]
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - mkdir -pvm 750 /kaniko/.docker
+    - cp ${DOCKER_AUTH_CONFIG} /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/"
+      --dockerfile "${CI_PROJECT_DIR}/build/Dockerfile"
+      --destination ${CI_DOCKER_REGISTRY}/web-tj/wtp-${CI_COMMIT_BRANCH}:latest
+      --build-arg CI_DOT_ENV=${CI_DOT_ENV}
+      --build-arg VANILLA_PYTHON=false
+
+build-wep:
+  stage: build
+  only: ["main", "develop"]
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - mkdir -pvm 750 /kaniko/.docker
+    - cp ${DOCKER_AUTH_CONFIG} /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/"
+      --dockerfile "${CI_PROJECT_DIR}/build/Dockerfile"
+      --destination ${CI_DOCKER_REGISTRY}/web-tj/wep-${CI_COMMIT_BRANCH}:latest
+      --build-arg CI_DOT_ENV=${CI_DOT_ENV}
+      --build-arg VANILLA_PYTHON=true
+
+test:
+  stage: test
+  rules:
+    - if: $CI_COMMIT_REF_NAME =~ /^feature\/.*$/
+    - if: $CI_COMMIT_REF_NAME =~ /^release\/.*$/
+    - if: $CI_COMMIT_REF_NAME =~ /^hotfix\/.*$/
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == 'merge_request_event'
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - mkdir -pvm 750 /kaniko/.docker
+    - cp ${DOCKER_AUTH_CONFIG} /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/"
+      --dockerfile "${CI_PROJECT_DIR}/build/DockerfileTest"
+      --build-arg CI_DOT_ENV=${CI_DOT_ENV}
+      --build-arg VANILLA_PYTHON=false
+      --cache=false
+      --single-snapshot
+      --no-push
+
+trigger_deployment:
+  stage: trigger_deployment
+  only: ["main", "develop"]
+  trigger:
+    project: prv-dkomm/projects/webtj-3/webtp-deployment
+    branch: main

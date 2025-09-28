@@ -1,0 +1,216 @@
+# Translations for WebTP's GUI
+top-bar:
+  start-button-hover: Run
+  stop-button-hover: Stop
+  export-button-hover: Export Code
+  connect-button-usb-hover: Connect with USB device
+  connect-button-bluetooth-hover: Connect with bluetooth device
+  connect-button-serial-port-hover: Connect with serial device
+  connect-button-wifi-hover: Connect with IoT device
+  flash-button-hover: Flash to USB device
+  disconnect-button-hover: Disconnect device
+  share-code: Share code with link
+  share-code-success: Link copied to clipboard
+  share-code-warning: The link is long and may not be supported by the browser
+  report-bug: Report a bug
+  debug: Run in Debug mode
+  debug-step: Step
+  debug-breakpoint: Go to Breakpoint
+  database-remove-hover: Remove Databases
+  database-remove-dialog: "Are you sure that you want to remove database content? This action cannot be undone."
+options-bar:
+  device: Device
+  language: Language
+  program-save: Save program
+  program-load: Load program
+  dark-mode: Dark mode
+  error-messages: Enhanced error messages
+  error-messages-tooltip: |
+    **TigerPython:**\
+    Checks the code for errors before execution and provides feedback. \
+    \
+    **FriendlyTraceback:**\
+    A libary that enhances Python runtime errors with explanations.
+  layout:
+    name: Layout
+    standard: Standard
+    alt: Alternative Layout
+    no-canvas: No Canvas
+    mobile: Mobile
+    mobile-no-canvas: Mobile No Canvas
+  info-page: Information
+  add-file: Add additional file
+  clear-files: Clear additional files
+  clear-files-confirm: "Are you sure that you want to remove additional files? This action cannot be undone."
+  voice-assistant: Voice Assistent
+  voice-velocity: Speech Speed
+  advanced-settings: Advanced Settings
+  developer-settings: Developer Settings
+  export-config: Copy configuration
+  consent: Data Collection
+  consent-title: Help Us Improve WebTigerPython!
+  consent-tooltip:
+    By confirming, you agree to the collection of usage data, which includes the code you write and
+    any error messages generated. This data is used to improve the application, enhance your coding
+    experience, and conduct research. We assure you that your data will be anonymized, kept secure,
+    and will not be shared with third parties. You can revoke your consent at any time in the settings.
+  wtp-tooltip: |
+    WebEduPy and WebTigerPython are two IDEs for Python programming. WebTigerPython uses a Python dialect with two main differences from standard Python
+    - It supports a repeat loop
+    - Inputs are automatically casted to the fitting type
+
+info-page:
+  title: Information about WebTigerPython
+  text: WebTigerPython is a student friendly programming environment for the Python programming language.
+  close: Close
+  links:
+    title: Related Material
+    user-docs: Documentation
+    python-online: Learn how to Program in Python
+    iframe: Embed WebTP as an iframe
+    url-arguments: Customize WebTP with URL arguments
+    teachers: Information for teachers
+  features:
+    title: Features
+    turtle: Turtle (gturtle & Python turtle)
+    gpanel: gpanel
+    robotics: Robotics (micro:bit / calliopemini)
+    errors: Enhanced error messages (Tiger-Python-Parser / friendly-traceback)
+    pyodide: Pyodide packages including matplotlib, numpy and scipy
+  contact:
+    title: Contact
+    text: "Please send your feedback and suggestions to the following e-mail address: contact (at) tigerpython.ch"
+  credits:
+    title: Credits
+  copyright:
+    title: Copyright
+    text: |
+      The application is actively developed by the ABZ of ETH Zurich. The use of the application is free of charge. The source code is [available here](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) and is published under the Mozilla Public License v2.
+canvas:
+  canvas: Canvas
+  robotic: Robotics
+
+tutorial:
+  draganddrop: Drag into editor
+  return: Back
+  404: Page not found
+  lang-not-available: Documentation not available in current language
+
+UI-error:
+  file-type-error: Only Python files allowed
+  file-upload-failed: File upload failed
+
+UI-dialog:
+  bug-report-title: Bug report
+  bug-report-description: Describe what you wanted to do, then describe what you expected to happen and what actually happened. If you want to be updated on the given bug, please enter your email address. The code and console log will be attached to the report.
+  bug-report-title-tag: Title
+  bug-report-description-tag: Description
+  bug-report-email-tag: Email
+  input-int: Input must be an integer
+  input-float: Input must be a float
+  not-empty: The field must not be empty
+  enter-file-name: Enter file name
+  which-calliope: Which Calliope do you have?
+  confirm: Confirm
+  abort: Abort
+  bug-report-success: Thank you! Your report has been submitted.
+  yes: Yes
+  no: No
+
+device:
+  flashing: Flashing code to device.
+  already-flashing-error: Already Flashing
+  no-webusb-support: WebUSB not supported by this Browser, check [here](https://developer.mozilla.org/en-US/docs/Web/API/USB) for compatible browsers
+  no-serial-support: Web Serial not supported by this Browser, check [here](https://developer.mozilla.org/en-US/docs/Web/API/Serial) for compatible browsers
+  no-device-selected: No device selected
+  connection-failed: Connection failed
+  connection-success: Successfully connected to device
+  multiple-devices: Multiple devices connected. Please disconnect all but one device.
+  no-space: Space limit exceeded. Shorten your code or use less imports to make it fit on the device.
+  flash-success: Flashing successfull
+  flash-failure: Flashing failed
+  enter-number: "Enter the Nr. shown on your Oxocard.\n  > PAIRING > DONE "
+  connecting: Connecting to Device
+  sucess: Successfully connected to the device
+  fail: Failed to connect to device.
+  not-connected: Not Connected to the device
+
+pyodide:
+  execution-failed: Python Execution Failed
+  already-running: Python is already running
+  not-loaded: Python not loaded yet
+  loaded: Python loaded
+  loaded-failed: Python loading failed
+  mutex-modules: "Cannot use more than one of the following at the same time: { modules }"
+  loading: Loading Python
+  music-loading: Loading music
+  debugger-and-async: Debugger cannot be used with module { module }
+
+python-error:
+  error: ERROR!
+  error-in-line: Error can be found in line no
+  error-this-line: Error can be found in this line
+
+console:
+  copy-button-hover: Copy
+  copy-success: Copied!
+  program-cancelled: Program cancelled
+  read-output: Read aloud
+  stop-read: Stop audio
+  logo-support: Supported by
+
+microbit:
+  not-loaded: MicroPython not loaded
+
+root-roboter:
+  bluetooth-required: This browser does not support Bluetooth
+  outdated: Your robot version is outdated. Some features are limited.
+
+microcomputer-simulator:
+  start: Start simulator
+  stop: Stop simulator
+  mute: Mute simulator
+  unmute: Unmute simulator
+  hide-robotic: Hide robotic simulator
+  show-robotic: Show robotic simulator
+
+robotic-simulator:
+  hand: Grab robot or objects
+  move: Change position of robot or objects
+  rotate: Change rotation of robot or objects
+  pen: Draw dark lines
+  moveblock: Add movable blocks
+  immovableblock: Add immovable blocks
+  wall: Add immovable walls
+  eraser: Erase lines or objects
+  clear: Delete all lines and objects
+  clear-prompt: Are you sure you want to delete all lines and objects?
+  grow: Increase robot size
+  shrink: Decrease robot size
+  save: Save current environment to file
+  load: Load an environment form file
+  playground-size: Umgebunggrösse ändern
+
+cursoractivity:
+  open-bracket: open bracket
+  close-bracket: close bracket
+  colon: colon
+  open-curly-bracket: open curly bracket
+  close-curly-bracket: close curly bracket
+  comma: comma
+  quotation-mark: quotation mark
+  tab: tab
+  apostrophe: apostrophe
+  slash: slash
+  hyphen: hyphen
+  open-square-bracket: open square bracket
+  close-square-bracket: close square bracket
+  backslash: backslash
+  pipe: pipe
+  caret: caret
+  asterisk: asterisk
+  equals: equals
+  less-than: less than
+  greater-than: greater than
+  exclamation: exclamation mark
+  tilde: tilde

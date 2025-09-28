@@ -1,0 +1,43 @@
+<body>
+  <iframe
+    src="http://localhost:8000/?cascade_input=true"
+    id="iframe"
+    height="500"
+    width="500"
+  >
+  </iframe>
+  <div id="app">
+    <p>Specify Config and send it to Editor above</p>
+    <textarea id="messageInput">{'}</textarea>
+    <button id="sendConfig">Send Config</button>
+    <p>Output From the Editor is logged below</p>
+    <div id="outputArea"></div>
+  </div>
+  <script>
+    var button = document.querySelector("#sendConfig");
+    const iframe = document.querySelector("#iframe");
+    const editor = document.querySelector("#messageInput");
+    defObject = {
+      type: "files",
+      data: [{ name: "main.py", data: "print(42)" }],
+    };
+    editor.value = JSON.stringify(defObject);
+    function sendMessage() {
+      iframe.contentWindow.postMessage(JSON.parse(editor.value), "*");
+    }
+    button.addEventListener("click", sendMessage);
+    const output = document.querySelector("#outputArea");
+    output.innerHTML = "";
+    window.addEventListener("message", function (event) {
+      output.innerHTML = output.innerHTML + "<br>" + JSON.stringify(event.data);
+      console.log(event.data.type);
+      if (event.data.type == "input") {
+        inputStr = prompt(event.data.data.prompt);
+        iframe.contentWindow.postMessage(
+          { type: "input", data: inputStr },
+          "*",
+        );
+      }
+    });
+  </script>
+</body>
