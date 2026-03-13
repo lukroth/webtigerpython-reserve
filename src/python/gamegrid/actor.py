@@ -1,26 +1,26 @@
-import pygame
 import math
-from typing import List, Optional, Tuple, Dict, Type, Union, Callable
 from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional, Tuple, Type, Union
 
-import gamegrid.actor
-
-from .location import Location
-from .ggsprite import GGSprite
-from .ggspritestore import GGSpriteStore
-from .gginteractionarea import GGInteractionArea, InteractionType
-from .ggvector import GGVector
-from .ggcircle import GGCircle
-from .ggrectangle import GGRectangle
-from .ggline import GGLine
-from .ggcollisionarea import GGCollisionArea, CollisionType
-from .ggpoint import Point
-from .ggcolor import GGColor as Color
 import gamegrid
-from .ggtypechecking import register_type, gg_isinstance as isinstance
+import gamegrid.actor
+import pygame
+from java.awt import Color, Point
+
+from .ggcircle import GGCircle
+from .ggcollisionarea import CollisionType, GGCollisionArea
+from .gginteractionarea import GGInteractionArea, InteractionType
+from .ggline import GGLine
 from .ggmouse import GGMouse
 from .ggmouselistener import GGMouseListener
 from .ggmousetouchlistener import GGMouseTouchListener
+from .ggrectangle import GGRectangle
+from .ggsprite import GGSprite
+from .ggspritestore import GGSpriteStore
+from .ggtypechecking import gg_isinstance as isinstance
+from .ggtypechecking import register_type
+from .ggvector import GGVector
+from .location import Location
 
 
 @register_type
@@ -93,6 +93,9 @@ class Actor:
             elif isinstance(args[0], list) and all(isinstance(x, pygame.Surface) for x in args[0]):
                 # Constructor for unrotatable actor with multiple sprites from surfaces
                 self._init(False, [""], len(args[0]), args[0])
+            elif isinstance(args[0], list) and all(isinstance(x, str) for x in args[0]):
+                # Constructor for unrotatable actor with multiple sprites from paths
+                self._init(False, args[0], len(args[0]), None)
         elif len(args) == 2:
             if isinstance(args[0], bool) and isinstance(args[1], str):
                 # Constructor for rotatable/unrotatable actor with one sprite
@@ -227,14 +230,14 @@ class Actor:
         self.location.y = location.y
         self._notifyBorder()
 
-    def setPixelLocation(self, imageCenter: Tuple[int, int]):
+    def setPixelLocation(self, imageCenter: Point):
         """Moves the center of the actor to the given pixel coordinates"""
         if self.gameGrid is None:
             raise RuntimeError("Actor not part of game grid")
         cellLoc = self.gameGrid.toLocationInGrid(imageCenter)
         cellCenter = self.gameGrid.toPoint(cellLoc)
-        offset = (imageCenter[0] - cellCenter[0],
-                  imageCenter[1] - cellCenter[1])
+        offset = Point(imageCenter.x - cellCenter.x,
+                       imageCenter.y - cellCenter.y)
         self.setLocation(cellLoc)
         self.setLocationOffset(offset)
 
@@ -271,9 +274,9 @@ class Actor:
 
         self.startLocation = self.location.clone()
         self.startDirection = self.direction
-        pt = self.gameGrid.toPoint(self.startLocation)
-        self.xDouble = pt[0]
-        self.yDouble = pt[1]
+        pt: Point = self.gameGrid.toPoint(self.startLocation)
+        self.xDouble = pt.x
+        self.yDouble = pt.y
 
         # Register postponed mouse listener
         if self.mouseMask < 0:
@@ -413,7 +416,12 @@ class Actor:
         pass
 
     def reset(self):
-        """Empty method called when the actor is added to the game grid"""
+        """
+        Empty method called when the actor is added to the game grid, 
+        the reset button is clicked or doReset() is called.
+        Override to get your own notification. Perform your initialization code
+        here better than in the constructor, where many of the actor's method
+        are still invalid. This method is called before the first act() cycling."""
         pass
 
     def addBorderListener(self, listener):
@@ -1427,7 +1435,7 @@ class Actor:
         """
         return self.nbCycles
 
-    @staticmethod
+    # TODO make this a static method without breaking asyncification
     def delay(time: int):
         """
         Delay execution for the given amount of time.

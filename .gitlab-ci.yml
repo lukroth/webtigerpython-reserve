@@ -20,7 +20,7 @@ build-wtp:
     - /kaniko/executor
       --context "${CI_PROJECT_DIR}/"
       --dockerfile "${CI_PROJECT_DIR}/build/Dockerfile"
-      --destination ${CI_DOCKER_REGISTRY}/web-tj/wtp-${CI_COMMIT_BRANCH}:latest
+      --destination ${CI_DOCKER_REGISTRY}/wtp-${CI_COMMIT_BRANCH}:latest
       --build-arg CI_DOT_ENV=${CI_DOT_ENV}
       --build-arg VANILLA_PYTHON=false
 
@@ -36,12 +36,16 @@ build-wep:
     - /kaniko/executor
       --context "${CI_PROJECT_DIR}/"
       --dockerfile "${CI_PROJECT_DIR}/build/Dockerfile"
-      --destination ${CI_DOCKER_REGISTRY}/web-tj/wep-${CI_COMMIT_BRANCH}:latest
+      --destination ${CI_DOCKER_REGISTRY}/wep-${CI_COMMIT_BRANCH}:latest
       --build-arg CI_DOT_ENV=${CI_DOT_ENV}
       --build-arg VANILLA_PYTHON=true
 
 test:
   stage: test
+  variables:
+    RUNNER_SCRIPT_TIMEOUT: 1h
+    KUBERNETES_MEMORY_LIMIT: "32G" # up to 32G
+    KUBERNETES_CPU_LIMIT: "8" # up to 8
   rules:
     - if: $CI_COMMIT_REF_NAME =~ /^feature\/.*$/
     - if: $CI_COMMIT_REF_NAME =~ /^release\/.*$/

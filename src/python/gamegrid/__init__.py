@@ -2,20 +2,16 @@
 # This module reimplements the GameGrid functionality with a pygame backend
 # gamegrid.py
 
-from .gamegrid import *
-# from java.awt import Color, Point
-# from java.util import ArrayList
-# from javax.swing import JColorChooser
-# from java.awt.event import KeyEvent
-# from java.awt import Font
-# from java.awt.geom.Point2D import Double
 import math
 from sys import exit
+
+from runner import defaultrunner, notifyAll, wait
+
+from .gamegrid import *
 # from gvideo import *
 from .ggactlistener import GGActListener
 from .ggnavigationlistener import GGNavigationListener
-import asyncio
-from runner import defaultrunner
+from TigerPython import NotImplementedError
 
 g = None
 __myCounter = 0
@@ -94,10 +90,10 @@ class MyNavigationListener(GGNavigationListener):
             self.onStep()
 
 
-async def makeGameGrid(*args, **kwargs):
+def makeGameGrid(*args, **kwargs):
     global g
 
-    dispose()
+    quit()
     if len(args) == 0:
         g = GameGrid(**kwargs)
     elif len(args) == 1:
@@ -204,8 +200,15 @@ def createTileMap(nbHorzTiles, nbVertTiles, tileWidth, tileHeight):
 
 
 def delay(time):
-    GameGrid.delay(time)
+    g.delay(time)
 
+
+def quit():
+    global g
+    if g is not None:
+        if not g.isDisposed():
+            g.quit()
+        g = None
 
 def dispose():
     global g
@@ -213,7 +216,6 @@ def dispose():
         if not g.isDisposed():
             g.dispose()
         g = None
-
 
 async def waitForGameLoop():
     if g is not None and g._game_loop_task is not None:
@@ -781,28 +783,28 @@ def toLocation(*args):
 
 def toLocationInGrid(*args):
     isGameGridValid()
-    return do(g.toLocationInGrid, args)
+    assert g is not None
+    return g.toLocationInGrid(*args)
 
 
-def toPoint(location):
+def toPoint(location: Location) -> Point:
     isGameGridValid()
+    assert g is not None
     return g.toPoint(location)
 
 # ----------------- End of GameGrid methods -------------------
 
 
 def getRandomX11Color():
-    raise NotImplementedError(
-        "getRandomX11Color() is not implemented in WebTigerPython")
+    raise NotImplementedError()
 
 
-def putSleep():
-    raise NotImplementedError(
-        "putSleep() is not implemented in WebTigerPython")
+async def putSleep():
+    await wait()
 
 
 def wakeUp():
-    raise NotImplementedError("wakeUp() is not implemented in WebTigerPython")
+    notifyAll()
 
 
 def toList(arrayList):
@@ -816,8 +818,7 @@ def toArrayList(mylist):
 
 
 def askColor(title, defaultColor):
-    raise NotImplementedError(
-        "askColor() is not implemented in WebTigerPython")
+    raise NotImplementedError()
 
 
 def getDividingPoint(pt1, pt2, ratio):

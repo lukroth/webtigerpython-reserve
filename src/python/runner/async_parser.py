@@ -1,14 +1,16 @@
 import ast
-from typing import Any, Callable, Awaitable, Mapping
+import asyncio
+import contextlib
 import inspect
+import os
 import random
+import re
+import signal
 import string
 import time
-import re
-import asyncio
-import os
 import traceback
-import signal
+from typing import Any, Awaitable, Callable, Mapping
+
 # import regex
 
 
@@ -32,14 +34,17 @@ functions_with_asyncio_after = set()
 
 functions_loaded_pygame = False
 functions_loaded_gpanel = False
+functions_loaded_gamegrid = False
 
 
 def load_asyncio_functions():
-    global functions_with_asyncio_before, functions_with_asyncio_after, functions_loaded_pygame, functions_loaded_gpanel
+    global functions_with_asyncio_before, functions_with_asyncio_after, functions_loaded_pygame, functions_loaded_gpanel, functions_loaded_gamegrid
     if not functions_loaded_pygame:
         try:
             import pygame
-            from gamegrid.gamegrid import GameGrid
+        except:
+            pass
+        else:
             functions_with_asyncio_before |= set([
                 pygame.display.init,
                 pygame.display.get_driver,
@@ -64,17 +69,26 @@ def load_asyncio_functions():
                 pygame.display.flip,
                 pygame.display.update,
                 pygame.display.quit,
-                GameGrid.show,
-                GameGrid._act,
                 pygame.init
             ])
             functions_loaded_pygame = True
+    if not functions_loaded_gamegrid:
+        try:
+            from gamegrid.gamegrid import GameGrid
         except:
             pass
+        else:
+            functions_with_asyncio_after |= set([
+                GameGrid.show,
+                GameGrid._act,
+            ])
+            functions_loaded_pygame = True
+
     if not functions_loaded_gpanel:
         try:
-            import gpanel
             from time import sleep
+
+            import gpanel
             functions_with_asyncio_before |= set([
                 gpanel.delay,
                 gpanel.getKey,
@@ -234,9 +248,31 @@ def kill_all_tasks():
     global _any_task_in_error
     for task in _tasks_errors:
         task.cancel()
+    notifyAll()
     asyncio.get_event_loop().run_forever()
     _tasks_errors.clear()
     _any_task_in_error = False
+
+
+_tasks_notified = dict()
+
+
+def notifyAll():
+    for event in _tasks_notified.values():
+        event.set()
+    _tasks_notified.clear()
+
+
+async def wait():
+    try:
+        event = asyncio.Event()
+        _tasks_notified[asyncio.current_task()] = event
+        while not event.is_set():
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(event.wait(), 0.1)
+            await is_async(lambda: None)  # check for errors in other tasks
+    finally:
+        _tasks_notified.pop(asyncio.current_task(), None)
 
 # disable asyncify, and keep previous state to restore it
 
@@ -289,11 +325,12 @@ class Asyncifier():
         """
         try:
             tree = cst.parse_module(code)
-        except:
+        except Exception as e:
             # if the code is invalid, return the code without any changes
             # syntax errors will be caught by the interpreter
             self.patched_to_original_line_number_mapping = None
             self.original_to_patched_line_number_mapping = None
+            print(f"Error parsing code: {e}")
             return code
         # obtain line numbers metadata
         metadata_annotated_tree = cst.metadata.MetadataWrapper(

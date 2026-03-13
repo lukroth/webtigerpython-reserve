@@ -102,7 +102,7 @@ class Note:
             pan_val = constants.PAN_MAP["PAN_CENTER"]
         elif isinstance(pan, str):
             if pan not in constants.PAN_MAP:
-                raise ValueErrorg(f"input pan '{pan}' not a valid pan value")
+                raise ValueError(f"input pan '{pan}' not a valid pan value")
             pan_val = constants.PAN_MAP[pan]
         else:
             pan_val = float(pan)

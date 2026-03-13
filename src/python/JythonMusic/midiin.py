@@ -2,6 +2,8 @@
 
 from mido import *
 from io import BytesIO
+from TigerPython.errors import NotImplementedError
+
 
 from runner import defaultrunner
 

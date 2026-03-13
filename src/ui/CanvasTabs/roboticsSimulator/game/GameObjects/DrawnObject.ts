@@ -35,6 +35,7 @@ export class DrawnObject extends Phaser.Physics.Matter.Sprite {
     this.depth = -1;
     this.refScene.allDrawnObjectsBody.push(this.body as BodyType);
     this.refScene.add.existing(this);
+    this.setScale(size);
     if (mask != undefined) {
       this.setMask(mask);
     }

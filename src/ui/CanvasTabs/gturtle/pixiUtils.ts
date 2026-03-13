@@ -1,22 +1,15 @@
 import * as PIXI from "pixi.js";
 import * as Tess2 from "tess2-ts";
 
-export function triangulate(graphicsData: any, graphicsGeometry: any) {
-  let points = graphicsData.points;
-  const holes = graphicsData.holes;
-  const verts = graphicsGeometry.points;
-  const indices = graphicsGeometry.indices;
-
+export function triangulate(
+  points: number[],
+  vertices: number[],
+  verticesStride: number,
+  verticesOffset: number,
+  indices: number[],
+  indicesOffset: number,
+) {
   if (points.length >= 6) {
-    const holeArray = [];
-    // Comming soon
-    for (let i = 0; i < holes.length; i++) {
-      const hole = holes[i];
-
-      holeArray.push(points.length / 2);
-      points = points.concat(hole.points);
-    }
-
     // Tesselate
     const res = Tess2.tesselate({
       contours: [points],
@@ -33,20 +26,26 @@ export function triangulate(graphicsData: any, graphicsGeometry: any) {
     const vrt = res.vertices;
     const elm = res.elements;
 
-    const vertPos = verts.length / 2;
+    const vertPos = vertices.length / 2;
 
     for (var i = 0; i < elm.length; i++) {
       indices.push(elm[i] + vertPos);
     }
 
     for (let i = 0; i < vrt.length; i++) {
-      verts.push(vrt[i]);
+      vertices.push(vrt[i]);
     }
   }
 }
 export class TessGraphics extends PIXI.Graphics {
-  render(r: any) {
-    PIXI.graphicsUtils.buildPoly.triangulate = triangulate;
-    super.render(r);
+  constructor() {
+    super();
+    this.onRender = () => {
+      PIXI.buildPolygon.triangulate = triangulate;
+    };
+  }
+  render(renderer: any) {
+    PIXI.buildPolygon.triangulate = triangulate;
+    renderer.render(renderer);
   }
 }

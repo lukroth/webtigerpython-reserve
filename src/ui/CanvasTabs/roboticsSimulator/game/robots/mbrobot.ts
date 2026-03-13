@@ -1,10 +1,10 @@
+import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
+import { InfraredSensor } from "./Parts/InfraredSensor";
+import { LedRed } from "./Parts/Led";
+import { UltrasonicSensor } from "./Parts/Ultrasonic";
+import { UnderGlowLED } from "./Parts/UnderGlowLED";
 import { Wheel } from "./Parts/Wheel";
 import { RobotInterface } from "./RobotInterface";
-import { UtrlasonicSensor } from "./Parts/Ultrasonic";
-import { InfraredSensor } from "./Parts/InfraredSensor";
-import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
-import { Led } from "./Parts/Led";
-import { UnderGlowLED } from "./Parts/UnderGlowLED";
 
 //offsets off different components
 const LEDofSet = { x: -17, y: -34 };
@@ -26,11 +26,11 @@ export class Mbrobot
   wheelRight: Wheel;
   wheelLeftVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
   wheelRightVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
-  ultrasonicSensor: UtrlasonicSensor;
+  ultrasonicSensor: UltrasonicSensor;
   infraredSensorLeft: InfraredSensor;
   infraredSensorRight: InfraredSensor;
-  glowlightLeft: Led;
-  glowlightRight: Led;
+  glowlightLeft: LedRed;
+  glowlightRight: LedRed;
   blueInfraredLedLeft: Phaser.Physics.Matter.Sprite;
   blueInfraredLedRight: Phaser.Physics.Matter.Sprite;
   underGlowLED0: UnderGlowLED;
@@ -120,22 +120,26 @@ export class Mbrobot
     );
 
     //add ultrasonic senor
-    this.ultrasonicSensor = new UtrlasonicSensor(
+    this.ultrasonicSensor = new UltrasonicSensor(
       scene as RoboticsSceneInterface,
       this,
     );
 
     //add LED's
-    this.glowlightLeft = new Led(
+    this.glowlightLeft = new LedRed(
       this.scene as RoboticsSceneInterface,
       this,
       LEDofSet,
     );
 
-    this.glowlightRight = new Led(this.scene as RoboticsSceneInterface, this, {
-      x: -LEDofSet.x,
-      y: LEDofSet.y,
-    });
+    this.glowlightRight = new LedRed(
+      this.scene as RoboticsSceneInterface,
+      this,
+      {
+        x: -LEDofSet.x,
+        y: LEDofSet.y,
+      },
+    );
 
     //add IR sensors and the 2 blue LED's
     this.blueInfraredLedLeft = this.scene.matter.add.sprite(
@@ -265,5 +269,12 @@ export class Mbrobot
     } else if (led == 1) {
       this.glowlightRight.setLed(onoff);
     }
+  }
+
+  setAllUnterGlowLED(r: number, g: number, b: number) {
+    this.underGlowLED0.setRGB(r, g, b);
+    this.underGlowLED1.setRGB(r, g, b);
+    this.underGlowLED2.setRGB(r, g, b);
+    this.underGlowLED3.setRGB(r, g, b);
   }
 }

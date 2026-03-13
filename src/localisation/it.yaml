@@ -88,6 +88,9 @@ links:
 canvas:
   canvas: Finestra grafica
   robotic: Robotica
+  image:
+    download: Scarica immagine
+    antialiasing: Antialiasing
 
 UI-error:
   file-type-error: Sono ammessi solo file Python

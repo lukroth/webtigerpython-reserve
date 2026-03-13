@@ -87,6 +87,9 @@ info-page:
 canvas:
   canvas: Холст
   robotic: Робототехника
+  image:
+    download: Загрузить изображение
+    antialiasing: Antialiasing
 
 UI-error:
   file-type-error: Допускаются только файлы Python

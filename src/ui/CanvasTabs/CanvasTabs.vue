@@ -19,6 +19,7 @@
           icon
           variant="text"
           size="small"
+          data-testid="pygameQuitButton"
           @click.stop="
             () => {
               tab.onClose ? tab.onClose() : null;
@@ -47,6 +48,7 @@
           <CanvasTabsDatabase v-if="tab.type == 'database'" :index="index" />
           <MicrobitAndRoboticsSimulator v-if="tab.type == 'simulator'" />
           <CanvasTabsTurtle v-if="tab.type == 'turtle'" :index="index" />
+          <CanvasTabsImage v-if="tab.type == 'image'" :index="index" />
         </v-tabs-window-item>
       </v-tabs-window>
     </v-card-text>
@@ -57,6 +59,7 @@
 import { storeToRefs } from "pinia";
 import { defineComponent } from "vue";
 import CanvasTabsDatabase from "./CanvasTabsDatabase.vue";
+import CanvasTabsImage from "./CanvasTabsImage.vue";
 import CanvasTabsOffscreen from "./CanvasTabsOffscreen.vue";
 import CanvasTabsTurtle from "./CanvasTabsTurtle.vue";
 import MicrobitAndRoboticsSimulator from "./roboticsSimulator/MicrobitAndRoboticsSimulator.vue";
@@ -81,6 +84,7 @@ export default defineComponent({
     CanvasTabsDatabase,
     MicrobitAndRoboticsSimulator,
     CanvasTabsTurtle,
+    CanvasTabsImage,
   },
 });
 </script>

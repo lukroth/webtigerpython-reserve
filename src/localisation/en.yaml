@@ -89,6 +89,9 @@ info-page:
 canvas:
   canvas: Canvas
   robotic: Robotics
+  image:
+    download: Download image
+    antialiasing: Antialiasing
 
 tutorial:
   draganddrop: Drag into editor

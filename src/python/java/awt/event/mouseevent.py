@@ -1,9 +1,10 @@
 
+from typing import Optional, Tuple, Union
+
 import pygame
-from typing import Optional, Union, Tuple
 
 
-class JavaMouseEvent:
+class MouseEvent:
     """
     Python equivalent of java.awt.event.MouseEvent
     Provides the same interface as Java's MouseEvent class
@@ -90,7 +91,7 @@ class JavaMouseEvent:
         self._consumed = False
 
     @staticmethod
-    def fromPygameEvent(pygame_event, component_x: int = 0, component_y: int = 0) -> 'JavaMouseEvent':
+    def fromPygameEvent(pygame_event, component_x: int = 0, component_y: int = 0) -> 'MouseEvent':
         """
         Convert a pygame event to a JavaMouseEvent
 
@@ -103,19 +104,19 @@ class JavaMouseEvent:
             JavaMouseEvent equivalent
         """
         # Determine event type
-        event_type = JavaMouseEvent.MOUSE_CLICKED
+        event_type = MouseEvent.MOUSE_CLICKED
         if pygame_event.type == pygame.MOUSEBUTTONDOWN:
-            event_type = JavaMouseEvent.MOUSE_PRESSED
+            event_type = MouseEvent.MOUSE_PRESSED
         elif pygame_event.type == pygame.MOUSEBUTTONUP:
-            event_type = JavaMouseEvent.MOUSE_RELEASED
+            event_type = MouseEvent.MOUSE_RELEASED
         elif pygame_event.type == pygame.MOUSEMOTION:
             # Check if any button is pressed during motion
             if any(pygame.mouse.get_pressed()):
-                event_type = JavaMouseEvent.MOUSE_DRAGGED
+                event_type = MouseEvent.MOUSE_DRAGGED
             else:
-                event_type = JavaMouseEvent.MOUSE_MOVED
+                event_type = MouseEvent.MOUSE_MOVED
         elif pygame_event.type == pygame.MOUSEWHEEL:
-            event_type = JavaMouseEvent.MOUSE_WHEEL
+            event_type = MouseEvent.MOUSE_WHEEL
 
         # Get mouse position
         if hasattr(pygame_event, 'pos'):
@@ -128,11 +129,11 @@ class JavaMouseEvent:
             y -= component_y
 
         # Get button information
-        button = JavaMouseEvent.NOBUTTON
+        button = MouseEvent.NOBUTTON
         click_count = 0
         if hasattr(pygame_event, 'button'):
-            button = JavaMouseEvent._PYGAME_TO_JAVA_BUTTON_MAP.get(
-                pygame_event.button, JavaMouseEvent.NOBUTTON)
+            button = MouseEvent._PYGAME_TO_JAVA_BUTTON_MAP.get(
+                pygame_event.button, MouseEvent.NOBUTTON)
             # For button events, assume single click unless specified
             if pygame_event.type in [pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP]:
                 click_count = 1
@@ -141,28 +142,28 @@ class JavaMouseEvent:
         modifiers = 0
         keys = pygame.key.get_pressed()
         if keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]:
-            modifiers |= JavaMouseEvent.SHIFT_MASK
+            modifiers |= MouseEvent.SHIFT_MASK
         if keys[pygame.K_LCTRL] or keys[pygame.K_RCTRL]:
-            modifiers |= JavaMouseEvent.CTRL_MASK
+            modifiers |= MouseEvent.CTRL_MASK
         if keys[pygame.K_LALT] or keys[pygame.K_RALT]:
-            modifiers |= JavaMouseEvent.ALT_MASK
+            modifiers |= MouseEvent.ALT_MASK
         if keys[pygame.K_LMETA] or keys[pygame.K_RMETA]:
-            modifiers |= JavaMouseEvent.META_MASK
+            modifiers |= MouseEvent.META_MASK
 
         # Add button state to modifiers
         mouse_buttons = pygame.mouse.get_pressed()
         if len(mouse_buttons) >= 1 and mouse_buttons[0]:  # Left button
-            modifiers |= JavaMouseEvent.BUTTON1_DOWN_MASK
+            modifiers |= MouseEvent.BUTTON1_DOWN_MASK
         if len(mouse_buttons) >= 2 and mouse_buttons[1]:  # Middle button
-            modifiers |= JavaMouseEvent.BUTTON2_DOWN_MASK
+            modifiers |= MouseEvent.BUTTON2_DOWN_MASK
         if len(mouse_buttons) >= 3 and mouse_buttons[2]:  # Right button
-            modifiers |= JavaMouseEvent.BUTTON3_DOWN_MASK
+            modifiers |= MouseEvent.BUTTON3_DOWN_MASK
 
         # Check for popup trigger (typically right-click)
-        popup_trigger = (button == JavaMouseEvent.BUTTON3 and
+        popup_trigger = (button == MouseEvent.BUTTON3 and
                          pygame_event.type == pygame.MOUSEBUTTONDOWN)
 
-        return JavaMouseEvent(
+        return MouseEvent(
             source=None,
             id=event_type,
             when=pygame.time.get_ticks(),
@@ -304,36 +305,36 @@ class JavaMouseEvent:
         parts = []
 
         # Check extended modifiers first
-        if modifiers & JavaMouseEvent.META_DOWN_MASK:
+        if modifiers & MouseEvent.META_DOWN_MASK:
             parts.append("Meta")
-        elif modifiers & JavaMouseEvent.META_MASK:
+        elif modifiers & MouseEvent.META_MASK:
             parts.append("Meta")
 
-        if modifiers & JavaMouseEvent.CTRL_DOWN_MASK:
+        if modifiers & MouseEvent.CTRL_DOWN_MASK:
             parts.append("Ctrl")
-        elif modifiers & JavaMouseEvent.CTRL_MASK:
+        elif modifiers & MouseEvent.CTRL_MASK:
             parts.append("Ctrl")
 
-        if modifiers & JavaMouseEvent.ALT_DOWN_MASK:
+        if modifiers & MouseEvent.ALT_DOWN_MASK:
             parts.append("Alt")
-        elif modifiers & JavaMouseEvent.ALT_MASK:
+        elif modifiers & MouseEvent.ALT_MASK:
             parts.append("Alt")
 
-        if modifiers & JavaMouseEvent.SHIFT_DOWN_MASK:
+        if modifiers & MouseEvent.SHIFT_DOWN_MASK:
             parts.append("Shift")
-        elif modifiers & JavaMouseEvent.SHIFT_MASK:
+        elif modifiers & MouseEvent.SHIFT_MASK:
             parts.append("Shift")
 
-        if modifiers & JavaMouseEvent.ALT_GRAPH_DOWN_MASK:
+        if modifiers & MouseEvent.ALT_GRAPH_DOWN_MASK:
             parts.append("Alt Graph")
-        elif modifiers & JavaMouseEvent.ALT_GRAPH_MASK:
+        elif modifiers & MouseEvent.ALT_GRAPH_MASK:
             parts.append("Alt Graph")
 
-        if modifiers & JavaMouseEvent.BUTTON1_DOWN_MASK:
+        if modifiers & MouseEvent.BUTTON1_DOWN_MASK:
             parts.append("Button1")
-        if modifiers & JavaMouseEvent.BUTTON2_DOWN_MASK:
+        if modifiers & MouseEvent.BUTTON2_DOWN_MASK:
             parts.append("Button2")
-        if modifiers & JavaMouseEvent.BUTTON3_DOWN_MASK:
+        if modifiers & MouseEvent.BUTTON3_DOWN_MASK:
             parts.append("Button3")
 
         return "+".join(parts) if parts else ""
@@ -342,10 +343,10 @@ class JavaMouseEvent:
     def getButtonText(button: int) -> str:
         """Get text representation of a mouse button"""
         button_text_map = {
-            JavaMouseEvent.NOBUTTON: "No Button",
-            JavaMouseEvent.BUTTON1: "Button1",
-            JavaMouseEvent.BUTTON2: "Button2",
-            JavaMouseEvent.BUTTON3: "Button3",
+            MouseEvent.NOBUTTON: "No Button",
+            MouseEvent.BUTTON1: "Button1",
+            MouseEvent.BUTTON2: "Button2",
+            MouseEvent.BUTTON3: "Button3",
         }
         return button_text_map.get(button, f"Unknown Button: {button}")
 

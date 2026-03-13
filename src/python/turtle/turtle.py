@@ -2,10 +2,10 @@ import time
 import math
 from runner.runner import defaultrunner
 from typing import List, Union, Tuple, Optional
-from TigerPython import Color, makeColor as make_color
+from TigerPython import Color, makeColor as make_color, NotImplementedError
 import inspect
-from .param import *
 import sys
+import warnings
 # from typeguard import typechecked
 
 BUFFER_SIZE = 1
@@ -13,9 +13,12 @@ TURTLE_BUFFER = []
 VALID_MODES = ['standard', 'logo']
 EVENT_FUNC_DICT = dict()
 CURRENT_TURTLE_ID = 0
+TURTLE_USED = False
 
 
 def reset(dispatch=True):
+    global TURTLE_USED
+    sendBlobImage()
     if dispatch and Screen().auto_repaint:
         Screen().update()
     else:
@@ -30,6 +33,15 @@ def reset(dispatch=True):
     Turtle._fullCircle = 360
     Screen()._turtlesList.clear()
     Turtle.__resetTurtleClass__()
+    TURTLE_USED = False
+
+
+def turtle_used():
+    return TURTLE_USED
+
+
+def sendBlobImage():
+    _add_action("sendBlobImage")
 
 
 def _dispatch_buffer():
@@ -47,6 +59,8 @@ def _add_action(command, args=None, id=None):
     Adds an action to the turtle buffer. the buffer is dispatched when a limit is reached.
     Normally buffersize is 1. However, for animations, this is needed for performance.
     '''
+    global TURTLE_USED
+    TURTLE_USED = True
     TURTLE_BUFFER.append([command, args, id])
     if len(TURTLE_BUFFER) >= BUFFER_SIZE:
         _dispatch_buffer()
@@ -85,9 +99,9 @@ def _round(num):
 
 
 def Screen():
-    if Turtle._screen is None:
-        Turtle._screen = _Screen()
-    return Turtle._screen
+    if Turtle.screen is None:
+        Turtle.screen = _Screen()
+    return Turtle.screen
 
 # Window control
 
@@ -95,10 +109,12 @@ def Screen():
 class _Screen:
     _turtlesList = []
     auto_repaint = True
+    _bgcolor = Color(1.0, 1.0, 1.0, 1.0)
 
     def __init__(self):
-        if Turtle._screen is None:
-            _add_action(INITCANVAS)
+        if Turtle.screen is None:
+            _add_action('initCanvas')
+        self.delay_time = 10
 
     # Canvas Functions
     def clearscreen(self):
@@ -109,8 +125,11 @@ class _Screen:
     clear = clearscreen
 
     def bgcolor(self, *args):
-        color = make_color(*args)._export_pixi()
-        _add_action(SCREENCOLOR, color)
+        if len(args) == 0:
+            return self._bgcolor
+        color = make_color(*args)
+        self._bgcolor = color
+        _add_action("setScreenColor", color._export_pixi())
 
     def bgpic(self, *args):
         raise NotImplementedError()
@@ -119,18 +138,25 @@ class _Screen:
         raise NotImplementedError()
     # reset = resetscreen
 
-    def screensize(self, *args):
-        raise NotImplementedError()
+    def screensize(self, canvwidth=None, canvheight=None, bg=None):
+        if canvwidth is None and canvheight is None and bg is None:
+            return _dispatch_return_action("getWindowDims")
+        if canvwidth or canvheight is not None:
+            _add_action("setScreensize", [canvwidth, canvheight])
+        if bg is not None:
+            self.bgcolor(bg)
 
     def setworldcoordinates(self, *args):
         raise NotImplementedError()
 
     # Animation control
-    def delay(self, duration: float):
+    def sleep(self, duration: float = None):
         '''
         delay turtle by duration seconds
         '''
         start = time.time()
+        if duration == None:
+            return self.delay_time
         if duration < 0:
             raise Exception("delay can only be used with positive numbers")
         if self.auto_repaint:
@@ -138,17 +164,25 @@ class _Screen:
         if len(EVENT_FUNC_DICT) > 0:
             self._handle_events(False)
         end = time.time()
+        self.delay_time = duration
         duration = max(duration - (end - start), 0)
         time.sleep(duration/1000)
+
+    def delay(self, duration: int = None):
+        if duration == None:
+            return _return_action("getDelay")
+        if duration < 0:
+            raise Exception("duration must be positive")
+        _add_action("setDelay", duration)
 
     def update(self):
         """
         rendert den Bildschirm (nach dem Ausschalten des automatischen Rendering)
         """
-        _add_action(UPDATE)
+        _add_action("update")
         _dispatch_buffer()
 
-    def tracer(self, n=0, delay=0, hideturtle=False):
+    def tracer(self, n: int = 0, delay: int = 0, hideturtle=False):
         global BUFFER_SIZE
         if hideturtle:
             n = 1
@@ -161,7 +195,7 @@ class _Screen:
         else:
             BUFFER_SIZE = sys.maxsize
             self.auto_repaint = False
-        _add_action(TRACER, [n, delay])
+        _add_action("tracer", [n, delay])
 
     keydict = {
         "Right": "ArrowRight",
@@ -171,19 +205,19 @@ class _Screen:
     }
     # screen events
 
-    def onkey(self, fun, key):
+    def onkey(self, fun, key: str):
         if key in self.keydict:
             key = self.keydict[key]
         funcstr = 'keyup' + key
         update_func(funcstr, fun, False)
     onkeyrelease = onkey
 
-    def onkeypress(self, fun, key):
+    def onkeypress(self, fun, key: str):
         funcstr = 'keypress' + key
         update_func(funcstr, fun, False)
 
     def listen(self):
-        _add_action(FOCUS)
+        _add_action("focus")
         _dispatch_buffer()
 
     def ontimer(self, *args):
@@ -206,20 +240,20 @@ class _Screen:
 
     def mainloop(self):
         _dispatch_buffer()
-        set_event_mode(True)
-        while len(EVENT_FUNC_DICT) > 0:
-            self._handle_events(True)
-        set_event_mode(False)
+        if len(EVENT_FUNC_DICT) > 0:
+            set_event_mode(True)
+            while len(EVENT_FUNC_DICT) > 0:
+                self._handle_events(True)
 
     # Settings and special methods
-    def mode(self, mode=None):
+    def mode(self, mode: str = None):
         '''
         Select turtle mode. Valid modes are "standard" and "logo".
         '''
         if mode is None:
-            return _dispatch_return_action(GETMODE)
+            return _dispatch_return_action("getMode")
         elif mode in VALID_MODES:
-            _add_action(SETMODE, mode)
+            _add_action("setMode", mode)
         else:
             raise ValueError(f"mode \"{mode}\" must be in {VALID_MODES}")
 
@@ -240,10 +274,10 @@ class _Screen:
         return self._turtlesList
 
     def window_height(self, *args):
-        return _dispatch_return_action(WINDOWDIMS)[1]
+        return _dispatch_return_action("getWindowDims")[1]
 
     def window_width(self, *args):
-        return _dispatch_return_action(WINDOWDIMS)[0]
+        return _dispatch_return_action("getWindowDims")[0]
 
     # input methods
     def textinput(self, title: str, prompt: str = ''):
@@ -255,13 +289,18 @@ class _Screen:
     # Methods specific to screen
     def bye(self):
         _dispatch_buffer()
-        Turtle._screen = None
+        Turtle.screen = None
 
     # Events
     def onclick(self, fun, btn=1, add=False):
         funcstr = 'click' + str(btn)
         update_func(funcstr, fun, add)
     onscreenclick = onclick
+
+    def onrelease(self, fun, btn=1, add=False):
+        funcstr = 'release' + str(btn)
+        update_func(funcstr, fun, add)
+    onscreenrelease = onrelease
 
     def ondrag(self, fun, btn=1, add=False):
         funcstr = 'drag' + str(btn)
@@ -270,8 +309,26 @@ class _Screen:
     def exitonclick(self, *args):
         raise NotImplementedError()
 
-    def setup(self, *args):
-        raise NotImplementedError()
+    def setup(self, width, height, startx=None, starty=None):
+        if startx is not None or starty is not None:
+            warnings.warn(
+                "Paramerers startx and starty will not have an effect on setup")
+
+        def _convert_size(value):
+            if value is None:
+                return None
+            if isinstance(value, float):
+                return {"type": "fraction", "value": value}
+            if isinstance(value, int):
+                return {"type": "pixel", "value": value}
+            raise TypeError("width/height must be int, float, or None")
+
+        payload = {
+            "width":  _convert_size(width),
+            "height": _convert_size(height),
+        }
+
+        _add_action("setupWindow", payload)
 
     def title(self, title):
         defaultrunner.callback("title", data=["turtle", title])
@@ -283,10 +340,10 @@ class _Screen:
         update_func(funcstr, fun, add)
 
     def add_status_bar(self, height):
-        _add_action(ADDSTATUSBAR, height)
+        _add_action("addStatusBar", height)
 
     def set_status_text(self, text):
-        _add_action(SETSTATUSTEXT, text)
+        _add_action("setStatusText", text)
 
     def get_key(self):
         self.listen()
@@ -355,18 +412,71 @@ def Screen():
     """Return the singleton screen object.
     If none exists at the moment, create a new one and return it,
     else return the existing one."""
-    if Turtle._screen is None:
-        Turtle._screen = _Screen()
-    return Turtle._screen
+    if Turtle.screen is None:
+        Turtle.screen = _Screen()
+    return Turtle.screen
 
 # Our functions
 
 # @typechecked
 
+# taken from cpython turtle https://github.com/python/cpython/blob/main/Lib/turtle.py
+
+
+class Vec2D(tuple):
+    """A 2 dimensional vector class, used as a helper class
+    for implementing turtle graphics.
+    May be useful for turtle graphics programs also.
+    Derived from tuple, so a vector is a tuple!
+
+    Provides (for a, b vectors, k number):
+       a+b vector addition
+       a-b vector subtraction
+       a*b inner product
+       k*a and a*k multiplication with scalar
+       |a| absolute value of a
+       a.rotate(angle) rotation
+    """
+    def __new__(cls, x, y):
+        return tuple.__new__(cls, (x, y))
+
+    def __add__(self, other):
+        return Vec2D(self[0]+other[0], self[1]+other[1])
+
+    def __mul__(self, other):
+        if isinstance(other, Vec2D):
+            return self[0]*other[0]+self[1]*other[1]
+        return Vec2D(self[0]*other, self[1]*other)
+
+    def __rmul__(self, other):
+        if isinstance(other, int) or isinstance(other, float):
+            return Vec2D(self[0]*other, self[1]*other)
+        return NotImplemented
+
+    def __sub__(self, other):
+        return Vec2D(self[0]-other[0], self[1]-other[1])
+
+    def __neg__(self):
+        return Vec2D(-self[0], -self[1])
+
+    def __abs__(self):
+        return math.hypot(*self)
+
+    def rotate(self, angle):
+        """rotate self counterclockwise by angle
+        """
+        perp = Vec2D(-self[1], self[0])
+        angle = math.radians(angle)
+        c, s = math.cos(angle), math.sin(angle)
+        return Vec2D(self[0]*c+perp[0]*s, self[1]*c+perp[1]*s)
+
+    def __getnewargs__(self):
+        return (self[0], self[1])
+
 
 class Turtle:
     _pen = None
-    _screen = None
+    screen = None
     _fullCircle = 360
     _pencolor = Color(0.0, 0.0, 0.0, 1.0)
     _fillcolor = Color(0.0, 0.0, 0.0, 1.0)
@@ -378,27 +488,28 @@ class Turtle:
         global CURRENT_TURTLE_ID
         self.id = CURRENT_TURTLE_ID
         CURRENT_TURTLE_ID += 1
-        _add_action(MAKE, id=self.id)
+        self.isDisposedBool = False
+        _add_action('makeTurtle', id=self.id)
         if not isvisible:
-            _add_action(HIDETURTLE, 1, self.id)
+            _add_action("hideTurtle", 1, self.id)
         if shape:
-            if _dispatch_return_action(ISSHAPE, shape, id=self.id) or shape == "circle":
-                _add_action(SHAPE, shape, self.id)
+            if _dispatch_return_action("isShape", shape, id=self.id) or shape == "circle":
+                _add_action("setShape", shape, self.id)
             else:
                 raise NameError("invalid shape name")
         else:
-            _add_action(SHAPE, "classic", self.id)
+            _add_action("setShape", "classic", self.id)
 
     @classmethod
     def __resetTurtleClass__(cls):
         cls._pen = None
-        cls._screen = None
+        cls.screen = None
 
     def clear(self, color=None):
-        _add_action(CLEAR, id=self.id)
+        _add_action("clear", id=self.id)
 
     def clean(self, color=None):
-        _add_action(CLEAN, id=self.id)
+        _add_action("clean", id=self.id)
 
     # Move and draw
     # @typechecked
@@ -406,15 +517,15 @@ class Turtle:
         '''
         move turtle steps pixels forward
         '''
-        _add_action(MOVE, steps, self.id)
+        _add_action("moveTurtle", steps, self.id)
     fd = forward
 
     def backward(self, steps: float):
         '''
         move turtle steps pixels back
         '''
-        # return defaultrunner.callback('turtle', data=[MOVE, -steps])
-        _add_action(MOVE, -steps, self.id)
+        # return defaultrunner.callback('turtle', data=[moveTurtle, -steps])
+        _add_action("moveTurtle", -steps, self.id)
     back = backward
     bk = backward
 
@@ -423,8 +534,8 @@ class Turtle:
         rotate Turtle by deg to the right
         '''
         rad = (deg/self._fullCircle) * math.pi * 2
-        # return defaultrunner.callback('turtle', data=[ROTATE, deg])
-        _add_action(ROTATE, rad, self.id)
+        # return defaultrunner.callback('turtle', data=[rotateTurtle, deg])
+        _add_action("rotateTurtle", rad, self.id)
     rt = right
 
     def left(self, deg: float):
@@ -432,8 +543,8 @@ class Turtle:
         rotate Turtle by deg to the left
         '''
         rad = (deg/self._fullCircle) * math.pi * 2
-        # return defaultrunner.callback('turtle', data=[ROTATE, -deg])
-        _add_action(ROTATE, -rad, self.id)
+        # return defaultrunner.callback('turtle', data=[rotateTurtle, -deg])
+        _add_action("rotateTurtle", -rad, self.id)
     lt = left
 
     def setposition(self, x: Union[float, Tuple[float, float]], y: Optional[float] = None):
@@ -442,22 +553,28 @@ class Turtle:
         '''
         if isinstance(x, Tuple) or isinstance(x, List) and len(x) == 2 and y == None:
             x, y = x
-            _add_action(SETPOSITION, [x, -y], self.id)
+            _add_action("setPosition", [x, -y], self.id)
         elif isinstance(x, (float, int)) and isinstance(y, (float, int)):
-            _add_action(SETPOSITION, [x, -y], self.id)
+            _add_action("setPosition", [x, -y], self.id)
         else:
             raise TypeError("invalid argument types")
     setpos = setposition
     goto = setposition
 
-    def teleport(self, x: Union[float, Tuple[float, float]], y: Optional[float] = None, fill_gap: Optional[bool] = False):
+    def teleport(self, x: float = None, y: float = None, fill_gap: Optional[bool] = False):
         '''
         '''
-        if isinstance(x, Tuple) and y == None:
+        if isinstance(x, tuple) and y == None:
             x, y = x
-            _add_action(TELEPORT, [x, -y, fill_gap], self.id)
+            _add_action("teleport", [x, -y, fill_gap], self.id)
         elif isinstance(x, (float, int)) and isinstance(y, (float, int)):
-            _add_action(TELEPORT, [x, -y, fill_gap], self.id)
+            _add_action("teleport", [x, -y, fill_gap], self.id)
+        elif isinstance(x, (float, int)) and y == None:
+            y = self.position()[1]
+            _add_action("teleport", [x, -y, fill_gap], self.id)
+        elif isinstance(y, (float, int)) and x == None:
+            x = self.position()[0]
+            _add_action("teleport", [x, -y, fill_gap], self.id)
         else:
             raise TypeError("invalid argument types")
 
@@ -465,20 +582,20 @@ class Turtle:
         '''
         set the absolute position of the x-coordinate of the turtle
         '''
-        _add_action(SETX, x, self.id)
+        _add_action("setX", x, self.id)
 
     def sety(self, y: float):
         '''
         set the absolute position of the x-coordinate of the turtle
         '''
-        _add_action(SETY, -y, self.id)
+        _add_action("setY", -y, self.id)
 
     def setheading(self, deg: float):
         '''
         set the absolute heading of the turtle
         '''
         rad = (deg/self._fullCircle) * math.pi * 2
-        _add_action(SETHEADING, rad, self.id)
+        _add_action("setHeading", rad, self.id)
     seth = setheading
 
     def home(self):
@@ -496,9 +613,9 @@ class Turtle:
             rad = (extent/self._fullCircle) * math.pi * 2
         else:
             rad = math.pi*2
-        _add_action(CIRCLE, [radius, rad, steps], self.id)
+        _add_action("circle", [radius, rad, steps], self.id)
 
-    def dot(self, diameter=None):
+    def dot(self, diameter=None, color=None):
         '''
         draws a filled circle
         '''
@@ -506,19 +623,25 @@ class Turtle:
             raise Exception("diameter has to be positive")
         if diameter == None:
             diameter = -1
-        _add_action(DOT, diameter, self.id)
+        lastColor = self._pencolor
+        if color:
+            self.pencolor(color)
+            _add_action("dot", diameter, self.id)
+            self.pencolor(lastColor)
+        else:
+            _add_action("dot", diameter, self.id)
 
     def stamp(self):
         '''
         stamp a copy of the turtle shape onto the canvas at the current position. return a stamp_id for that stamp
         '''
-        return _dispatch_return_action(STAMP, id=self.id)
+        return _dispatch_return_action("stamp", id=self.id)
 
     def clearstamp(self, stamp_id: int):
         '''
         delete stamp with given stampid
         '''
-        _add_action(CLEARSTAMP, stamp_id, self.id)
+        _add_action("clearStamp", stamp_id, self.id)
 
     def clearstamps(self, stamp_ids: Optional[int] = None):
         '''
@@ -526,29 +649,65 @@ class Turtle:
         -2 deletes the last two stamps
         2 deletes the first two stamps
         '''
-        _add_action(CLEARSTAMPS, stamp_ids, self.id)
+        if stamp_ids == None:
+            stamp_ids = 0
+        _add_action("clearStamps", stamp_ids, self.id)
 
     def undo(self, *args):
         raise NotImplementedError()
 
-    def speed(self, newSpeed: float):
+    def speed(self, newSpeed: Union[float, str] = None):
         '''
-        sets the speed of the turtle movement 
-        :param newSpeed: (1 to 1000, default 500) With speed (-1) the turtle moves the fastest (without animation)
+        taken from cpython turtle https://github.com/python/cpython/blob/main/Lib/turtle.py
+        Return or set the turtle's speed 
+        If input is a number greater than 10 or smaller than 0.5,
+        speed is set to 0.
+        Speedstrings  are mapped to speedvalues in the following way:
+            'fastest' :  0
+            'fast'    :  10
+            'normal'  :  6
+            'slow'    :  3
+            'slowest' :  1
         '''
-        _add_action(SPEED, newSpeed, self.id)
+        speeds = {'fastest': 0, 'fast': 10,
+                  'normal': 6, 'slow': 3, 'slowest': 1}
 
-    # Tell Turtle's state
+        if newSpeed or newSpeed == 0:
+            if newSpeed in speeds:
+                newSpeed = speeds[newSpeed]
+            elif 0.5 <= newSpeed <= 10:
+                newSpeed = int(round(newSpeed))
+            else:
+                newSpeed = 0
+            newSpeed *= 4
+            self.speed_100(newSpeed)
+            return self
+        else:
+            turtle_speed = self.speed_100()
+            return int(round(turtle_speed/4))
+
+    def speed_100(self, newSpeed: int = None):
+        if newSpeed == None:
+            return _return_action("getSpeed", self.id)
+        else:
+            return _add_action("setSpeed", newSpeed, self.id)
 
     def position(self):
         '''
         returns the coordinates of the current turtle position
         '''
-        posArray = _dispatch_return_action(POSITION, id=self.id)
+        posArray = _dispatch_return_action("getPosition", id=self.id)
         x = float(posArray[0])
         y = float(-posArray[1])
-        return (x, y)
+        return (Vec2D(x, y))
     pos = position
+
+    # def dispose(self):
+    #     self.isDisposedBool = True
+    #     defaultrunner.callback("closeTab", data=["turtle"])
+
+    def isDisposed(self):
+        return self.isDisposedBool
 
     def towards(self, x: Union[float, Tuple[float, float]], y: Optional[float] = None):
         '''
@@ -556,11 +715,11 @@ class Turtle:
         '''
         if isinstance(x, Tuple) or isinstance(x, List) and len(x) == 2 and y == None:
             x, y = x
-            angle = _dispatch_return_action(TOWARDS, [x, -y], id=self.id)
+            angle = _dispatch_return_action("getTowards", [x, -y], id=self.id)
             angle = (angle*self._fullCircle)/(math.pi*2)
             return angle
         elif isinstance(x, (float, int)) and isinstance(y, (float, int)):
-            angle = _dispatch_return_action(TOWARDS, [x, -y], id=self.id)
+            angle = _dispatch_return_action("getTowards", [x, -y], id=self.id)
             angle = (angle*self._fullCircle)/(math.pi*2)
             return angle
         else:
@@ -570,14 +729,14 @@ class Turtle:
         '''
         return the global x-coordinate
         '''
-        x = float(_dispatch_return_action(XCOR, id=self.id))
+        x = float(_dispatch_return_action("getX", id=self.id))
         return float(x)
 
     def ycor(self):
         '''
         return the global y-coordinate
         '''
-        y = float(-_dispatch_return_action(YCOR, id=self.id))
+        y = float(-_dispatch_return_action("getY", id=self.id))
         return float(y)
 
     def heading(self):
@@ -585,7 +744,7 @@ class Turtle:
         return the current heading of the turtle
         the turtle's heading is zero at the start
         '''
-        pixiheading = _dispatch_return_action(HEADING, id=self.id)
+        pixiheading = _dispatch_return_action("getHeading", id=self.id)
         pixiheading = (pixiheading*self._fullCircle)/(math.pi*2)
         return _round(-pixiheading % self._fullCircle)
 
@@ -593,16 +752,19 @@ class Turtle:
         '''
         returns the distance from turtle to (x,y)
         '''
+        if hasattr(x, "position") and y is None:
+            x, y = x.position()
+            return float(_dispatch_return_action("getDistance", [x, -y], self.id))
         if isinstance(x, Tuple) and y == None:
             x, y = x
-            return float(_dispatch_return_action(DISTANCE, [x, -y], self.id))
+            return float(_dispatch_return_action("getDistance", [x, -y], self.id))
         elif isinstance(x, (float, int)) and isinstance(y, (float, int)):
-            return float(_dispatch_return_action(DISTANCE, [x, -y], self.id))
+            return float(_dispatch_return_action("getDistance", [x, -y], self.id))
         else:
             raise TypeError("invalid argument types")
 
     # Setting and measurement
-    def degrees(self, fullcircle=360):
+    def degrees(self, fullcircle: float = 360):
         '''
         Set angle measurement units, i.e. set number of “degrees” for a full circle. Default value is 360 degrees.
         '''
@@ -619,7 +781,7 @@ class Turtle:
         '''
         pull the pen down - drawing when moving
         '''
-        _add_action(PEN, True, self.id)
+        _add_action("setPen", True, self.id)
     pd = pendown
     down = pendown
 
@@ -627,22 +789,25 @@ class Turtle:
         '''
         pull the pen up - no drawing when moving
         '''
-        _add_action(PEN, False, self.id)
+        _add_action("setPen", False, self.id)
     pu = penup
     up = penup
 
-    def pensize(self, width: float):
+    def pensize(self, width: float = None):
         '''
         change the width of the pen
         '''
-        _add_action(PENSIZE, width, self.id)
+        if width == None:
+            return _return_action("getPenSize", self.id)
+        else:
+            _add_action("setPenSize", width, self.id)
     width = pensize
 
     def isdown(self):
         '''
         return a boolean which tells if the turtle is drawing
         '''
-        return _dispatch_return_action(ISDOWN, id=self.id)
+        return _dispatch_return_action("isDown", id=self.id)
 
     def color(self, *args):
         '''
@@ -675,10 +840,8 @@ class Turtle:
             return self._pencolor
         else:
             color = make_color(*args)
-            if len(args) == 1:
-                args = args[0]
             self._pencolor = color
-            _add_action(PENCOLOR, color._export_pixi(), self.id)
+            _add_action("setPenColor", color._export_pixi(), self.id)
 
     def fillcolor(self, *args):
         '''
@@ -689,57 +852,55 @@ class Turtle:
             return self._fillcolor
         else:
             color = make_color(*args)
-            if len(args) == 1:
-                args = args[0]
             self._fillcolor = color
-            _add_action(FILLCOLOR, color._export_pixi(), self.id)
+            _add_action("setFillColor", color._export_pixi(), self.id)
 
     # Filling
     def filling(self):
         '''
         check if begin_fill was called
         '''
-        return _dispatch_return_action(FILLING, id=self.id)
+        return _dispatch_return_action("getFilling", id=self.id)
 
     def begin_fill(self):
         '''
         start recording all drawing-functions to be filled
         '''
-        _add_action(BEGINFILL, id=self.id)
+        _add_action("beginFill", id=self.id)
 
     def end_fill(self):
         '''
         fill the shape drawn after the last call to begin_fill
         '''
-        _add_action(ENDFILL, id=self.id)
+        _add_action("endFill", id=self.id)
 
     # More drawing control
     def write(self, text: str, move=False, align='left', font=('arial', 8, 'normal')):
         '''
         writes text on the canvas at the turtle position.
         '''
-        _add_action(WRITE, [text, move, align, font], self.id)
+        _add_action("write", [text, move, align, font], self.id)
 
     # Visibility
     def showturtle(self):
         '''
         Makes the turtle visible. Sets speed to 20.
         '''
-        _add_action(HIDETURTLE, 0, self.id)
+        _add_action("hideTurtle", 0, self.id)
     st = showturtle
 
     def hideturtle(self):
         '''
         Makes the turtle invisible. Sets speed to -1.
         '''
-        _add_action(HIDETURTLE, 1, self.id)
+        _add_action("hideTurtle", 1, self.id)
     ht = hideturtle
 
     def isvisible(self):
         '''
         return True if the turtle is shown, False if it’s hidden
         '''
-        return _dispatch_return_action(ISVISIBLE, id=self.id)
+        return _dispatch_return_action("isVisible", id=self.id)
 
     # Appearance
     def shape(self, shape: str = None):
@@ -763,12 +924,12 @@ class Turtle:
         'turtle'
         """
         if shape:
-            if _dispatch_return_action(ISSHAPE, shape, id=self.id) or shape == "circle":
-                _add_action(SHAPE, shape, self.id)
+            if _dispatch_return_action("isShape", shape, id=self.id) or shape == "circle":
+                _add_action("setShape", shape, self.id)
             else:
                 raise NameError("invalid shape name")
         else:
-            return _dispatch_return_action(GETSHAPE, id=self.id)
+            return _dispatch_return_action("getShape", id=self.id)
 
     def resizemode(self, rmode: str = None):
         raise NotImplementedError()
@@ -804,7 +965,7 @@ class Turtle:
         ((50, -20), (30, 20), (-50, 20), (-30, -20))
 
         """
-        return _dispatch_return_action(GET_SHAPEPOLY, id=self.id)
+        return _dispatch_return_action("getShapePoly", id=self.id)
 
     # Special Methods
     def begin_poly(self, *args):
@@ -834,6 +995,7 @@ class Turtle:
 
     # Events
     onclick = _Screen.onclick
+    onrelease = _Screen.onrelease
     ondrag = _Screen.ondrag
     onmove = _Screen.onmove
 
@@ -843,7 +1005,7 @@ class Turtle:
         return the color the turtle is standing on
         '''
         color = list(
-            map(float, _dispatch_return_action(GETPIXELCOLOR, id=self.id)))
+            map(float, _dispatch_return_action("getPixelColor", id=self.id)))
         return make_color(*color)
 
     def get_pixel_color_str(self):
@@ -854,7 +1016,7 @@ class Turtle:
 
     def save_playground(self, fileName=None, imgType=None):
         if imgType == "png" or imgType == "jpeg" or imgType == "webp" or imgType == None:
-            _add_action(SAVEPLAYGROUND, [fileName, imgType], id=self.id)
+            _add_action("savePlayground", [fileName, imgType], id=self.id)
         else:
             raise TypeError("invalid image type")
 
@@ -863,12 +1025,12 @@ Pen = Turtle
 
 
 def get_event_log(blocking: bool = True):
-    eventLog = _return_action(GETEVENTLOG, blocking)
+    eventLog = _return_action("getEventLog", blocking)
     return eventLog.to_py()
 
 
 def set_event_mode(state: bool):
-    _return_action(SETEVENTMODE, state)
+    _return_action("setEventMode", state)
 
 
 def update_func(funcstr: str, fun, add=False):
@@ -914,7 +1076,7 @@ class Shape(object):
             raise TypeError("There is no shape type %s" % type_)
         self._data = data
 
-    def addcomponent(self, poly, fill, outline=None):
+    def addcomponent(self, poly: tuple, fill, outline=None):
         """Add component to a shape of type compound.
 
         Arguments: poly is a polygon, i. e. a tuple of number pairs.
@@ -942,7 +1104,7 @@ class Shape(object):
 _tg_classes = ['ScrolledCanvas', 'TurtleScreen', 'Screen',
                'RawTurtle', 'Turtle', 'RawPen', 'Pen', 'Shape', 'Vec2D']
 _tg_turtle_functions = [method for method in dir(
-    Turtle) if (method.startswith('_') or method in ["onclick", "ondrag", "onmove"]) is False]
+    Turtle) if (method.startswith('_') or method in ["onclick", "onrelease", "ondrag", "onmove"]) is False]
 _tg_screen_functions = [method for method in dir(
     _Screen) if method.startswith('_') is False]
 _tg_utilities = ['write_docstringdict', 'done']
@@ -1042,7 +1204,7 @@ def _make_global_funcs(functions, cls, obj, init, docrevise):
 
 
 _make_global_funcs(_tg_screen_functions, _Screen,
-                   'Turtle._screen', 'Screen()', _screen_docrevise)
+                   'Turtle.screen', 'Screen()', _screen_docrevise)
 _make_global_funcs(_tg_turtle_functions, Turtle,
                    'Turtle._pen', 'Turtle()', _turtle_docrevise)
 done = mainloop

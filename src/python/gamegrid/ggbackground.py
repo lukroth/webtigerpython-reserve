@@ -13,11 +13,15 @@ However the use of the code is entirely your responsibility.
 Author: Aegidius Pluess, www.aplu.ch
 """
 
-import pygame
-from pygame import gfxdraw
 import math
-from .ggcolor import GGColor as Color
-from .ggtypechecking import register_type, gg_isinstance as isinstance
+
+import pygame
+from java.awt import Color, Font
+from pygame import gfxdraw
+
+from .ggtypechecking import gg_isinstance as isinstance
+from .ggtypechecking import register_type
+from .location import Location
 
 """
 Class for drawing into the GameGrid background using Java Graphics2D methods.
@@ -66,7 +70,7 @@ class GGBackground:
         self.saveG2D = None
         self.lineWidth = 1
         self.paintColor = Color(255, 255, 255)  # white
-        self.font = pygame.font.SysFont("SansSerif", 24)
+        self.font = Font()
 
         if gameGrid.getBgImagePath() is not None and gameGrid.getBgImagePath() != "":
             self.setBackgroundImage(gameGrid.getBgImagePath())
@@ -478,7 +482,7 @@ class GGBackground:
         - getColor(location): Returns color at cell center
         """
         if len(args) == 1:
-            if hasattr(args[0], 'x') and hasattr(args[0], 'y'):
+            if isinstance(args[0], Location):
                 # Location object
                 location = args[0]
                 if not self.gameGrid.isInGrid(location):
@@ -490,9 +494,10 @@ class GGBackground:
                 pt = args[0]
                 if not self.gameGrid.isInGrid(self.gameGrid.toLocation(pt)):
                     return (0, 0, 0)  # Black
-                return self.g2D.get_at((pt[0], pt[1]))
+                pg_color = self.g2D.get_at((pt[0], pt[1]))
+                return Color(pg_color.r, pg_color.g, pg_color.b, pg_color.a)
 
-    def setFont(self, font):
+    def setFont(self, font: Font):
         """
         Sets the current font for displaying text with drawText()
         @param font the font to be used
@@ -505,7 +510,7 @@ class GGBackground:
         @param text the text to display
         @param pt the start point of the text baseline
         """
-        text_surface = self.font.render(text, True, self.paintColor)
+        text_surface = self.font.toPygameFont().render(text, True, self.paintColor)
         self.g2D.blit(text_surface, (pt[0], pt[1] - text_surface.get_height()))
 
     @staticmethod

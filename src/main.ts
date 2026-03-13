@@ -90,7 +90,7 @@ async function setupWTP() {
   appStateStore().setConfig(config);
   iFrameListener();
   if (execState.value != "deferred" && execState.value != "idle") {
-    pyodideStore().pyodideInitQueue();
+    pyodideStore().pyodideInitQueue(false);
   }
   window.history.replaceState(
     {},

@@ -72,7 +72,7 @@ export default defineComponent({
           return i18n.global.t("UI-dialog.input-int");
         }
         if (inputDialogType.value === "float") {
-          if (Number(value)) return true;
+          if (/^\d+(\.\d+)?$/.test(value)) return true;
           return i18n.global.t("UI-dialog.input-float");
         }
         return true;

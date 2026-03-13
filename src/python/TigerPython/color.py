@@ -1,5 +1,7 @@
 import colorsys
-from .color_list import hex_to_name, name_to_hex
+from .color_list import hex_to_name, name_to_hex,_name_to_hex_dict
+import random
+from .errors import NotImplementedError
 
 
 class Color:
@@ -270,3 +272,67 @@ def makeColor(*args) -> Color:
         return Color(*args)
     else:
         raise TypeError(f"invalid argument(s) for 'makeColor()': {args}")
+
+
+def getRandomX11Color():
+    color = Color(0, 0, 0)
+    color.red = random.randint(0, 255)
+    color.green = random.randint(0, 255)
+    color.blue = random.randint(0, 255)
+    return color.colorstr
+
+class X11Color(Color):
+    
+    @staticmethod
+    def getColorNames():
+        return list(_name_to_hex_dict.keys())
+        
+    def __hex_to_rgb(hex_color):
+        hex_color = hex_color.lstrip("#")
+        r = int(hex_color[0:2], 16) / 255 * 100
+        g = int(hex_color[2:4], 16) / 255 * 100
+        b = int(hex_color[4:6], 16) / 255 * 100
+        return f"Color(r:{r:.2f}%, g:{g:.2f}%, b:{b:.2f}%)"
+
+    @staticmethod
+    def toColor(colorstr):
+        hex = name_to_hex(colorstr)
+        return X11Color.__hex_to_rgb(hex)
+    
+    @staticmethod
+    def toColorStr():
+        raise NotImplementedError()
+
+    @staticmethod
+    def getRandomColor():
+        hex = name_to_hex(X11Color.getRandomColorStr())
+        return X11Color.__hex_to_rgb(hex)
+
+    @staticmethod
+    def getRandomColorStr():
+        colorNames = X11Color.getColorNames()
+        return colorNames[random.randrange(0, len(colorNames) - 1)]
+
+    @staticmethod
+    def wavelengthToColor(w):
+        if not 380 <= w <= 780:
+            return (0, 0, 0)
+        bands = [
+            (380, 440, lambda w: (-(w-440)/60, 0, 1)),
+            (440, 490, lambda w: (0, (w-440)/50, 1)),
+            (490, 510, lambda w: (0, 1, -(w-510)/20)),
+            (510, 580, lambda w: ((w-510)/70, 1, 0)),
+            (580, 645, lambda w: (1, -(w-645)/65, 0)),
+            (645, 781, lambda w: (1, 0, 0)),
+        ]
+        for lo, hi, f in bands:
+            if lo <= w < hi:
+                r, g, b = f(w)
+                break
+        factor = (
+            0.3 + 0.7*(w-380)/40 if w < 420 else
+            1.0 if w <= 700 else
+            0.3 + 0.7*(780-w)/80
+        )
+        gamma = 0.8
+        return tuple(int((max(0, c)*factor)**gamma * 255) for c in (r, g, b))

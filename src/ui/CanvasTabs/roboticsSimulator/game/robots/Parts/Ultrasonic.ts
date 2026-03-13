@@ -4,7 +4,7 @@ import { RobotInterface } from "../RobotInterface";
 /**
  * Ultrasonic senser realised with raycaster plugin
  */
-export class UtrlasonicSensor {
+export class UltrasonicSensor {
   scene: RoboticsSceneInterface;
   robot: RobotInterface;
   raycaster: any;
@@ -49,11 +49,12 @@ export class UtrlasonicSensor {
    *
    * @returns closest distance to object in allPhysicsObjectsBody of scene in the cone infront of robot
    */
-  getDistance(): number {
+  getDistance(angle = 0): number {
+    angle += this.robot.rotation;
     this.raycaster.mapGameObjects(this.scene.allPhysicsObjectsBody);
     this.raycasterCone
       .setOrigin(this.robot.x, this.robot.y)
-      .setAngle(this.robot.rotation - Math.PI / 2);
+      .setAngle(angle - Math.PI / 2);
     const intersections = this.raycasterCone.castCone();
     this.raycaster.removeMappedObjects(this.scene.allPhysicsObjectsBody);
     var min = Number.MAX_SAFE_INTEGER;

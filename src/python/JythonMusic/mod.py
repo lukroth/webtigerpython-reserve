@@ -8,6 +8,7 @@ from . import phrase
 from . import part
 from .part import Part
 from . import score
+from TigerPython.errors import NotImplementedError
 
 # correspondingn to JythonMusic's mod functions; most are self explanatory, otherwise see JythonMusic's mod functions for details
 

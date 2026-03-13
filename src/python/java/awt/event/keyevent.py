@@ -1,8 +1,9 @@
-import pygame
 from typing import Optional, Union
 
+import pygame
 
-class GGKeyEvent:
+
+class KeyEvent:
     """
     Python equivalent of java.awt.event.KeyEvent
     Provides the same interface as Java's KeyEvent class
@@ -349,7 +350,7 @@ class GGKeyEvent:
                  modifiers: int = 0, keyCode: int = VK_UNDEFINED,
                  keyChar: str = CHAR_UNDEFINED, keyLocation: int = KEY_LOCATION_UNKNOWN):
         """
-        Initialize GGKeyEvent
+        Initialize KeyEvent
 
         Args:
             source: The Component that originated the event (can be None for Python)
@@ -382,29 +383,29 @@ class GGKeyEvent:
         self._consumed = False
 
     @staticmethod
-    def fromPygameEvent(pygame_event) -> 'GGKeyEvent':
+    def fromPygameEvent(pygame_event) -> 'KeyEvent':
         """
-        Convert a pygame event to a GGKeyEvent
+        Convert a pygame event to a KeyEvent
 
         Args:
             pygame_event: pygame event object
 
         Returns:
-            GGKeyEvent equivalent
+            KeyEvent equivalent
         """
         if pygame_event.type == pygame.KEYDOWN:
-            event_type = GGKeyEvent.KEY_PRESSED
+            event_type = KeyEvent.KEY_PRESSED
         elif pygame_event.type == pygame.KEYUP:
-            event_type = GGKeyEvent.KEY_RELEASED
+            event_type = KeyEvent.KEY_RELEASED
         else:
-            event_type = GGKeyEvent.KEY_TYPED
+            event_type = KeyEvent.KEY_TYPED
 
         # Map pygame key to Java key code
-        key_code = GGKeyEvent._PYGAME_TO_JAVA_KEY_MAP.get(
-            pygame_event.key, GGKeyEvent.VK_UNDEFINED)
+        key_code = KeyEvent._PYGAME_TO_JAVA_KEY_MAP.get(
+            pygame_event.key, KeyEvent.VK_UNDEFINED)
 
         # Get character representation
-        key_char = GGKeyEvent.CHAR_UNDEFINED
+        key_char = KeyEvent.CHAR_UNDEFINED
         if hasattr(pygame_event, 'unicode') and pygame_event.unicode:
             key_char = pygame_event.unicode
         elif 32 <= pygame_event.key <= 126:  # Printable ASCII
@@ -414,27 +415,27 @@ class GGKeyEvent:
         modifiers = 0
         if hasattr(pygame_event, 'mod'):
             if pygame_event.mod & pygame.KMOD_SHIFT:
-                modifiers |= GGKeyEvent.SHIFT_MASK
+                modifiers |= KeyEvent.SHIFT_MASK
             if pygame_event.mod & pygame.KMOD_CTRL:
-                modifiers |= GGKeyEvent.CTRL_MASK
+                modifiers |= KeyEvent.CTRL_MASK
             if pygame_event.mod & pygame.KMOD_ALT:
-                modifiers |= GGKeyEvent.ALT_MASK
+                modifiers |= KeyEvent.ALT_MASK
             if pygame_event.mod & pygame.KMOD_META:
-                modifiers |= GGKeyEvent.META_MASK
+                modifiers |= KeyEvent.META_MASK
 
         # Determine key location
-        key_location = GGKeyEvent.KEY_LOCATION_STANDARD
+        key_location = KeyEvent.KEY_LOCATION_STANDARD
         if pygame_event.key in [pygame.K_KP0, pygame.K_KP1, pygame.K_KP2, pygame.K_KP3, pygame.K_KP4,
                                 pygame.K_KP5, pygame.K_KP6, pygame.K_KP7, pygame.K_KP8, pygame.K_KP9,
                                 pygame.K_KP_MULTIPLY, pygame.K_KP_PLUS, pygame.K_KP_MINUS,
                                 pygame.K_KP_PERIOD, pygame.K_KP_DIVIDE]:
-            key_location = GGKeyEvent.KEY_LOCATION_NUMPAD
+            key_location = KeyEvent.KEY_LOCATION_NUMPAD
         elif pygame_event.key == pygame.K_LSHIFT or pygame_event.key == pygame.K_LCTRL or pygame_event.key == pygame.K_LALT:
-            key_location = GGKeyEvent.KEY_LOCATION_LEFT
+            key_location = KeyEvent.KEY_LOCATION_LEFT
         elif pygame_event.key == pygame.K_RSHIFT or pygame_event.key == pygame.K_RCTRL or pygame_event.key == pygame.K_RALT:
-            key_location = GGKeyEvent.KEY_LOCATION_RIGHT
+            key_location = KeyEvent.KEY_LOCATION_RIGHT
 
-        return GGKeyEvent(
+        return KeyEvent(
             source=None,
             id=event_type,
             when=pygame.time.get_ticks(),
@@ -515,7 +516,7 @@ class GGKeyEvent:
         elif 48 <= c <= 57:  # 0-9
             return c
         else:
-            return GGKeyEvent.VK_UNDEFINED
+            return KeyEvent.VK_UNDEFINED
 
     def isActionKey(self) -> bool:
         """Check if this is an action key (non-character key)"""
@@ -560,76 +561,76 @@ class GGKeyEvent:
     def getKeyText(keyCode: int) -> str:
         """Get text representation of a key code"""
         key_text_map = {
-            GGKeyEvent.VK_ENTER: "Enter",
-            GGKeyEvent.VK_BACK_SPACE: "Backspace",
-            GGKeyEvent.VK_TAB: "Tab",
-            GGKeyEvent.VK_CANCEL: "Cancel",
-            GGKeyEvent.VK_CLEAR: "Clear",
-            GGKeyEvent.VK_SHIFT: "Shift",
-            GGKeyEvent.VK_CONTROL: "Ctrl",
-            GGKeyEvent.VK_ALT: "Alt",
-            GGKeyEvent.VK_PAUSE: "Pause",
-            GGKeyEvent.VK_CAPS_LOCK: "Caps Lock",
-            GGKeyEvent.VK_ESCAPE: "Escape",
-            GGKeyEvent.VK_SPACE: "Space",
-            GGKeyEvent.VK_PAGE_UP: "Page Up",
-            GGKeyEvent.VK_PAGE_DOWN: "Page Down",
-            GGKeyEvent.VK_END: "End",
-            GGKeyEvent.VK_HOME: "Home",
-            GGKeyEvent.VK_LEFT: "Left",
-            GGKeyEvent.VK_UP: "Up",
-            GGKeyEvent.VK_RIGHT: "Right",
-            GGKeyEvent.VK_DOWN: "Down",
-            GGKeyEvent.VK_COMMA: "Comma",
-            GGKeyEvent.VK_MINUS: "Minus",
-            GGKeyEvent.VK_PERIOD: "Period",
-            GGKeyEvent.VK_SLASH: "Slash",
-            GGKeyEvent.VK_SEMICOLON: "Semicolon",
-            GGKeyEvent.VK_EQUALS: "Equals",
-            GGKeyEvent.VK_OPEN_BRACKET: "Open Bracket",
-            GGKeyEvent.VK_BACK_SLASH: "Back Slash",
-            GGKeyEvent.VK_CLOSE_BRACKET: "Close Bracket",
-            GGKeyEvent.VK_DELETE: "Delete",
-            GGKeyEvent.VK_NUM_LOCK: "Num Lock",
-            GGKeyEvent.VK_SCROLL_LOCK: "Scroll Lock",
-            GGKeyEvent.VK_PRINTSCREEN: "Print Screen",
-            GGKeyEvent.VK_INSERT: "Insert",
-            GGKeyEvent.VK_HELP: "Help",
-            GGKeyEvent.VK_META: "Meta",
-            GGKeyEvent.VK_BACK_QUOTE: "Back Quote",
-            GGKeyEvent.VK_QUOTE: "Quote",
-            GGKeyEvent.VK_WINDOWS: "Windows",
-            GGKeyEvent.VK_CONTEXT_MENU: "Context Menu",
+            KeyEvent.VK_ENTER: "Enter",
+            KeyEvent.VK_BACK_SPACE: "Backspace",
+            KeyEvent.VK_TAB: "Tab",
+            KeyEvent.VK_CANCEL: "Cancel",
+            KeyEvent.VK_CLEAR: "Clear",
+            KeyEvent.VK_SHIFT: "Shift",
+            KeyEvent.VK_CONTROL: "Ctrl",
+            KeyEvent.VK_ALT: "Alt",
+            KeyEvent.VK_PAUSE: "Pause",
+            KeyEvent.VK_CAPS_LOCK: "Caps Lock",
+            KeyEvent.VK_ESCAPE: "Escape",
+            KeyEvent.VK_SPACE: "Space",
+            KeyEvent.VK_PAGE_UP: "Page Up",
+            KeyEvent.VK_PAGE_DOWN: "Page Down",
+            KeyEvent.VK_END: "End",
+            KeyEvent.VK_HOME: "Home",
+            KeyEvent.VK_LEFT: "Left",
+            KeyEvent.VK_UP: "Up",
+            KeyEvent.VK_RIGHT: "Right",
+            KeyEvent.VK_DOWN: "Down",
+            KeyEvent.VK_COMMA: "Comma",
+            KeyEvent.VK_MINUS: "Minus",
+            KeyEvent.VK_PERIOD: "Period",
+            KeyEvent.VK_SLASH: "Slash",
+            KeyEvent.VK_SEMICOLON: "Semicolon",
+            KeyEvent.VK_EQUALS: "Equals",
+            KeyEvent.VK_OPEN_BRACKET: "Open Bracket",
+            KeyEvent.VK_BACK_SLASH: "Back Slash",
+            KeyEvent.VK_CLOSE_BRACKET: "Close Bracket",
+            KeyEvent.VK_DELETE: "Delete",
+            KeyEvent.VK_NUM_LOCK: "Num Lock",
+            KeyEvent.VK_SCROLL_LOCK: "Scroll Lock",
+            KeyEvent.VK_PRINTSCREEN: "Print Screen",
+            KeyEvent.VK_INSERT: "Insert",
+            KeyEvent.VK_HELP: "Help",
+            KeyEvent.VK_META: "Meta",
+            KeyEvent.VK_BACK_QUOTE: "Back Quote",
+            KeyEvent.VK_QUOTE: "Quote",
+            KeyEvent.VK_WINDOWS: "Windows",
+            KeyEvent.VK_CONTEXT_MENU: "Context Menu",
         }
 
         # Handle number keys
-        if GGKeyEvent.VK_0 <= keyCode <= GGKeyEvent.VK_9:
-            return str(keyCode - GGKeyEvent.VK_0)
+        if KeyEvent.VK_0 <= keyCode <= KeyEvent.VK_9:
+            return str(keyCode - KeyEvent.VK_0)
 
         # Handle letter keys
-        if GGKeyEvent.VK_A <= keyCode <= GGKeyEvent.VK_Z:
+        if KeyEvent.VK_A <= keyCode <= KeyEvent.VK_Z:
             return chr(keyCode)
 
         # Handle function keys F1-F12
-        if GGKeyEvent.VK_F1 <= keyCode <= GGKeyEvent.VK_F12:
-            return f"F{keyCode - GGKeyEvent.VK_F1 + 1}"
+        if KeyEvent.VK_F1 <= keyCode <= KeyEvent.VK_F12:
+            return f"F{keyCode - KeyEvent.VK_F1 + 1}"
 
         # Handle function keys F13-F24
-        if GGKeyEvent.VK_F13 <= keyCode <= GGKeyEvent.VK_F24:
-            return f"F{keyCode - GGKeyEvent.VK_F13 + 13}"
+        if KeyEvent.VK_F13 <= keyCode <= KeyEvent.VK_F24:
+            return f"F{keyCode - KeyEvent.VK_F13 + 13}"
 
         # Handle numpad keys
-        if GGKeyEvent.VK_NUMPAD0 <= keyCode <= GGKeyEvent.VK_NUMPAD9:
-            return f"NumPad-{keyCode - GGKeyEvent.VK_NUMPAD0}"
+        if KeyEvent.VK_NUMPAD0 <= keyCode <= KeyEvent.VK_NUMPAD9:
+            return f"NumPad-{keyCode - KeyEvent.VK_NUMPAD0}"
 
         # Handle special numpad keys
         special_numpad = {
-            GGKeyEvent.VK_MULTIPLY: "NumPad *",
-            GGKeyEvent.VK_ADD: "NumPad +",
-            GGKeyEvent.VK_SEPARATOR: "NumPad Separator",
-            GGKeyEvent.VK_SUBTRACT: "NumPad -",
-            GGKeyEvent.VK_DECIMAL: "NumPad .",
-            GGKeyEvent.VK_DIVIDE: "NumPad /",
+            KeyEvent.VK_MULTIPLY: "NumPad *",
+            KeyEvent.VK_ADD: "NumPad +",
+            KeyEvent.VK_SEPARATOR: "NumPad Separator",
+            KeyEvent.VK_SUBTRACT: "NumPad -",
+            KeyEvent.VK_DECIMAL: "NumPad .",
+            KeyEvent.VK_DIVIDE: "NumPad /",
         }
         if keyCode in special_numpad:
             return special_numpad[keyCode]
@@ -643,13 +644,13 @@ class GGKeyEvent:
         Returns a String describing the modifier key(s) (deprecated)
         """
         parts = []
-        if modifiers & GGKeyEvent.META_MASK:
+        if modifiers & KeyEvent.META_MASK:
             parts.append("Meta")
-        if modifiers & GGKeyEvent.CTRL_MASK:
+        if modifiers & KeyEvent.CTRL_MASK:
             parts.append("Ctrl")
-        if modifiers & GGKeyEvent.ALT_MASK:
+        if modifiers & KeyEvent.ALT_MASK:
             parts.append("Alt")
-        if modifiers & GGKeyEvent.SHIFT_MASK:
+        if modifiers & KeyEvent.SHIFT_MASK:
             parts.append("Shift")
 
         return "+".join(parts) if parts else ""
@@ -669,8 +670,8 @@ class GGKeyEvent:
         return f"{type_str},keyCode={self._keyCode},keyText={self.getKeyText(self._keyCode)},keyChar={repr(self._keyChar)},modifiers={self._modifiers}"
 
     def __str__(self) -> str:
-        """String representation of the GGKeyEvent"""
-        return f"GGKeyEvent[{self.paramString()}]"
+        """String representation of the KeyEvent"""
+        return f"KeyEvent[{self.paramString()}]"
 
     def __repr__(self) -> str:
         """Detailed string representation"""

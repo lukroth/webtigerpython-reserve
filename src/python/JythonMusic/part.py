@@ -4,6 +4,7 @@ import copy
 from .note import Note
 from .phrase import Phrase
 from .registry import _channel_parts_registry
+from TigerPython.errors import NotImplementedError
 
 
 class Part:

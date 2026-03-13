@@ -1,5 +1,5 @@
 import { codeToKeyCodeMapping } from "@/keyBoardState";
-import * as PIXI from "@pixi/webworker";
+import * as PIXI from "pixi.js";
 import { PyodideInterface } from "pyodide";
 
 /**
@@ -323,6 +323,11 @@ export function injectWorker(
 
     //introduce a fake document object for Emscripten
     let fake_document: any = {};
+    // This monkeypatch is required for pixi webworker adapter.
+    // somehow in production it fails without it.
+    fake_document.createElement = (input: any) => {
+      return { style: {}, remove: console.log };
+    };
     fake_document.id = "document";
     //Emscripten and SDL Query for elements to register their event listeners
     //(1) "#canvas" is queried by emscripten to register the majority of the mouse and touch events
@@ -349,6 +354,14 @@ export function injectWorker(
       );
       return null;
     };
+    fake_document.getElementById = (id: any) => {
+      //canvas is queried by autoResumeAudioContext in SDL. Since the Context cannot actually be resumed from here, we just pretend there is no canvas to hook into
+      //if (id === "canvas") return casted_canvas;
+      if (id === "canvas") return null;
+      console.log("fake_document.getElementById: unknown id", id);
+      return null;
+    };
+
     fake_document.fullscreenEnabled = false;
     fake_document.fullscreen = false;
     fake_document.fullscreenElement = null;
@@ -406,14 +419,19 @@ export function borderFill(
   alpha: number,
   colorToReplace?: number,
 ) {
-  const width = app.view.width;
-  const height = app.view.height;
+  const graphics = new PIXI.Graphics();
+  const width = app.canvas.width;
+  const height = app.canvas.height;
   app.render(); // important for the correct pixels to be extracted
-  const pixels = app.renderer.extract.pixels();
+  const pixels = app.renderer.extract.pixels(graphics);
 
   const getPixel = (x: number, y: number) => {
     const i = 4 * (x + y * width);
-    return (pixels[i] << 16) + (pixels[i + 1] << 8) + pixels[i + 2];
+    return (
+      (pixels.pixels[i] << 16) +
+      (pixels.pixels[i + 1] << 8) +
+      pixels.pixels[i + 2]
+    );
   };
 
   let initialValue = colorToReplace;
@@ -441,9 +459,7 @@ export function borderFill(
     y < height &&
     getPixel(x, y) === initialValue;
 
-  const graphics = new PIXI.Graphics();
-  app.stage.addChild(graphics as PIXI.DisplayObject);
-  graphics.beginFill(color, alpha);
+  app.stage.addChild(graphics);
   graphics.moveTo(x, y);
 
   // go in counter-clockwise direction
@@ -464,15 +480,15 @@ export function borderFill(
         break;
       } else if (i == 3) {
         // There won't be a valid direction if fill is used on a single pixel
-        graphics.drawRect(x, y, 1, 1);
+        graphics.rect(x, y, 1, 1);
         return;
       }
     }
     [x, y] = [xp, yp];
     graphics.lineTo(x, y);
-    graphics.drawRect(x, y, 1, 1);
+    graphics.rect(x, y, 1, 1);
   } while (x != startX || y != startY);
-  graphics.endFill();
+  graphics.fill({ color, alpha });
 }
 
 /**

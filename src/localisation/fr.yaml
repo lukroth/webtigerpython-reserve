@@ -86,6 +86,9 @@ info-page:
 canvas:
   canvas: Toile
   robotic: Robotique
+  image:
+    download: Télécharger l'image
+    antialiasing: Antialiasing
 
 UI-error:
   file-type-error: Seuls les fichiers Python sont autorisés.

@@ -1,8 +1,9 @@
-from .ggbackground import GGBackground
 import pygame
-# Using Point from ggpoint for both awt.Point and Point2D.Double
-from .ggpoint import Point
-from .ggtypechecking import register_type, gg_isinstance as isinstance
+from java.awt import Point
+
+from .ggbackground import GGBackground
+from .ggtypechecking import gg_isinstance as isinstance
+from .ggtypechecking import register_type
 
 """
 Class derived from GGBackground with a user-definable double 

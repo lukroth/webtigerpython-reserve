@@ -5,12 +5,15 @@ callbacks or read runner flags.
 """
 from __future__ import annotations
 
-import os
+import asyncio
+import atexit
 import base64
+import io
+import os
+import tempfile
 from io import BytesIO
 from types import ModuleType
 from typing import TYPE_CHECKING
-import asyncio
 
 if TYPE_CHECKING:               # avoid a hard dependency at import-time
     from .runner import WTPRunner
@@ -21,24 +24,53 @@ def patch_matplotlib(runner: "WTPRunner") -> None:
         return
     try:
         # workaround from https://github.com/pyodide/pyodide/issues/1518
-        import matplotlib.pyplot
         import base64
         from io import BytesIO
+
+        import matplotlib.pyplot
 
         def show():
             buf = BytesIO()
             matplotlib.pyplot.savefig(buf, format="png")
             buf.seek(0)
             # encode to a base64 str
-            img = base64.b64encode(buf.read()).decode("utf-8")
+            img = "data:image/png;base64," + \
+                base64.b64encode(buf.read()).decode("utf-8")
             matplotlib.pyplot.clf()
-            runner.callback("turtle", data=[["renderImage", img]])
+            runner.callback("img", data=img, title="matplotlib",
+                            module="matplotlib")
 
         matplotlib.pyplot.show = show
         runner._matplotlib_patched = True
     except ModuleNotFoundError:
         pass
 
+def patch_pil(runner: "WTPRunner") -> None:
+    if runner._pil_patched:
+        return
+    try:
+        from PIL import Image
+        import base64
+        from io import BytesIO
+        def show(self, title=None, **kwargs):
+            buf = BytesIO()
+            self.save(buf, format="PNG")
+            buf.seek(0)
+            img = (
+                "data:image/png;base64,"
+                + base64.b64encode(buf.read()).decode("utf-8")
+            )
+
+            runner.callback(
+                "img",
+                data=img,
+                title=title or "PIL",
+                module="PIL",
+            )
+        Image.Image.show = show
+        runner._pil_patched = True
+    except ModuleNotFoundError:
+        pass
 
 def patch_pygame(runner: "WTPRunner") -> None:
     if runner._pygame_patched:
@@ -127,8 +159,8 @@ def patch_sqlite3(runner: "WTPRunner") -> None:
                 self.persist_to_indexeddb()
 
             def persist_to_indexeddb(self):
-                import sqlite3
                 import os
+                import sqlite3
 
                 # Create an in-memory SQLite database to write binary data
                 temp_file = "temp_db.sqlite"
@@ -149,9 +181,10 @@ def patch_sqlite3(runner: "WTPRunner") -> None:
                     "sql", data={"dbName": self.db_name, "dbData": [db_data]})
 
             def load_from_indexeddb(self):
-                import pyodide
-                import sqlite3
                 import os
+                import sqlite3
+
+                import pyodide
 
                 # pass the name so JS can load the right key
                 prev_db_content = self.runner_self.callback(
@@ -166,8 +199,8 @@ def patch_sqlite3(runner: "WTPRunner") -> None:
                 if not prev_db_content:
                     return
 
-                import sqlite3
                 import os
+                import sqlite3
 
                 # Write the binary DB data to a temporary file.
                 temp_file = "temp_load_db.sqlite"
@@ -188,3 +221,265 @@ def patch_sqlite3(runner: "WTPRunner") -> None:
 
     except ModuleNotFoundError:
         pass
+
+
+class BytesIOOverride:
+    """
+    Mimics BytesIO interface but creates a temporary file for pygame compatibility.
+
+    This class provides the same interface as io.BytesIO but backs the data with a temporary
+    file and exposes a 'name' attribute that pygame can use to open the file directly.
+    """
+
+    def __init__(self, initial_bytes=None):
+        """
+        Initialize BytesIOOverride with optional initial bytes.
+
+        Args:
+            initial_bytes: Initial bytes data (default: None)
+        """
+        self._temp_file = None
+        self._temp_path = None
+        self._closed = False
+
+        # Create temporary file
+        self._temp_file = tempfile.NamedTemporaryFile(delete=False)
+        self._temp_path = self._temp_file.name
+
+        # Write initial data if provided
+        if initial_bytes is not None:
+            if not isinstance(initial_bytes, (bytes, bytearray)):
+                raise TypeError("initial_bytes must be bytes or bytearray")
+            self._temp_file.write(initial_bytes)
+
+        self._temp_file.close()
+
+        # Reopen in binary read/write mode
+        self._file = open(self._temp_path, 'r+b')
+
+        # Register cleanup
+        atexit.register(self._cleanup)
+
+    @property
+    def name(self):
+        """Return the temporary file name for pygame compatibility."""
+        return self._temp_path
+
+    @property
+    def closed(self):
+        """Return whether the buffer is closed."""
+        return self._closed
+
+    def readable(self):
+        """Return whether the buffer supports reading."""
+        return not self._closed
+
+    def writable(self):
+        """Return whether the buffer supports writing."""
+        return not self._closed
+
+    def seekable(self):
+        """Return whether the buffer supports seeking."""
+        return not self._closed
+
+    def read(self, size=-1):
+        """Read and return up to size bytes from the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.read(size)
+
+    def read1(self, size=-1):
+        """Read and return up to size bytes (same as read for file-like objects)."""
+        return self.read(size)
+
+    def readinto(self, b):
+        """Read data into a pre-allocated buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        data = self._file.read(len(b))
+        bytes_read = len(data)
+        b[:bytes_read] = data
+        return bytes_read
+
+    def readline(self, size=-1):
+        """Read and return one line from the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.readline(size)
+
+    def readlines(self, hint=-1):
+        """Read and return a list of lines from the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.readlines(hint)
+
+    def write(self, data):
+        """Write data to the buffer and return the number of bytes written."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        if not isinstance(data, (bytes, bytearray)):
+            raise TypeError("a bytes-like object is required")
+        return self._file.write(data)
+
+    def writelines(self, lines):
+        """Write a list of lines to the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.writelines(lines)
+
+    def seek(self, offset, whence=0):
+        """Seek to position in the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.seek(offset, whence)
+
+    def tell(self):
+        """Return current position in the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.tell()
+
+    def truncate(self, size=None):
+        """Truncate the buffer to at most size bytes."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.truncate(size)
+
+    def flush(self):
+        """Flush the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return self._file.flush()
+
+    def getvalue(self):
+        """Return the entire contents of the buffer."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        current_pos = self._file.tell()
+        self._file.seek(0)
+        value = self._file.read()
+        self._file.seek(current_pos)
+        return value
+
+    def close(self):
+        """Close the buffer and clean up temporary file."""
+        if not self._closed:
+            self._closed = True
+            if self._file:
+                self._file.close()
+            self._cleanup()
+
+    def _cleanup(self):
+        """Clean up temporary file."""
+        if self._temp_path and os.path.exists(self._temp_path):
+            try:
+                os.unlink(self._temp_path)
+            except OSError:
+                pass  # File might already be deleted
+
+    def __enter__(self):
+        """Context manager entry."""
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Context manager exit."""
+        self.close()
+
+    def __del__(self):
+        """Destructor - ensure cleanup."""
+        self.close()
+
+    def __iter__(self):
+        """Iterator support."""
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        return iter(self._file)
+
+
+def patch_bytesio(runner: "WTPRunner") -> None:
+    io.BytesIO = BytesIOOverride
+
+
+def patch_module_to_async(target_module, src):
+    import inspect
+    from .async_parser import Asyncifier
+    # src = inspect.getsource(target_module)
+    asyncifier = Asyncifier(
+        randomized_name='is_async' in src, asyncify_outside_functions=False)
+    async_src = asyncifier.convert_to_async(src)
+
+    # initiate the patched module contents with any attributs that usually get set by importing the module
+    patched_module_contents = {
+        k: v for k, v in target_module.__dict__.items() if k.startswith('__')}
+
+    # run the asyncified source code to obtain python objects from the asyncified code
+    exec(async_src, patched_module_contents)
+
+    # copy the patched python objects to the target module
+    for key, value in patched_module_contents.items():
+        setattr(target_module, key, value)
+
+
+pygame_example_list = [
+    "aliens",
+    "arraydemo",
+    # "audiocapture",
+    "blend_fill",
+    "blit_blends",
+    "camera",
+    "chimp",
+    # "cursors",
+    "dropevent",
+    "eventlist",
+    "font_viewer",
+    "fonty",
+    "freetype_misc",
+    # "glcube",
+    "go_over_there",
+    "headless_no_windows_needed",
+    "liquid",
+    "mask",
+    # "midi",
+    "moveit",
+    "music_drop_fade",
+    "ninepatch",
+    "pixelarray",
+    # "playmus",
+    # "prevent_display_stretching",
+    "scaletest",
+    "scrap_clipboard",
+    "setmodescale",
+    "sound",
+    # "sound_array_demos",
+    # "sprite_texture",
+    "stars",
+    "testsprite",
+    "textinput",
+    # "vgrade",
+    # "video"
+]
+
+
+async def patch_pygame_example(example_name) -> None:
+    ''''
+    Load examples from the server and monkeypatching them into pygame
+    '''
+    import pygame
+    import sys
+
+    if not hasattr(pygame, 'examples'):
+        pygame.examples = ModuleType("pygame.examples")
+        sys.modules[f"pygame.examples"] = pygame.examples
+    example_module = ModuleType(
+        f"pygame.examples.{example_name}")
+    pygame.examples.__dict__[example_name] = example_module
+    from pyodide.http import pyfetch
+    code_url = f"https://raw.githubusercontent.com/pygame/pygame/refs/heads/main/examples/{example_name}.py"
+    response = await pyfetch(code_url)
+    example_code = await response.string()
+    example_module.__dict__[
+        "__file__"] = f"{example_name}.py"
+    sys.modules[f"pygame.examples.{example_name}"] = example_module
+    exec(example_code, example_module.__dict__)
+    patch_module_to_async(pygame.examples.__dict__[
+        example_name], example_code)

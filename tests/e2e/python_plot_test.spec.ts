@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { WTPPage } from "./fixtures";
 
 test.describe("Application", () => {
@@ -130,5 +130,22 @@ plt.show()
     await WTPpage.runCode();
     await WTPpage.execDone();
     await expect(WTPpage.canvas).toHaveScreenshot("networks_nx.png");
+  });
+
+  test("pillow.show", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from PIL import Image, ImageDraw
+
+image = Image.new('RGB', (300, 200), color='white')
+draw = ImageDraw.Draw(image)
+draw.rectangle([50, 50, 250, 150], fill='blue', outline='black')
+draw.ellipse([100, 75, 200, 125], fill='red', outline='black')
+image.save('example_image.png')
+image.show() 
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("pillowShow.png");
   });
 });

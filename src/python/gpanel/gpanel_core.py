@@ -1,5 +1,5 @@
 import asyncio
-import PIXI_WEB as PIXI
+import PIXI
 import math
 from enum import Enum
 import inspect
@@ -8,7 +8,7 @@ from pyodide.ffi import create_proxy
 from typing import Callable
 from js import Uint8Array
 from time import sleep
-from TigerPython import Color, makeColor
+from TigerPython import Color, makeColor, NotImplementedError
 from runner import is_async
 from runner.runner import defaultrunner
 import js
@@ -104,6 +104,7 @@ class GPanel:
         self.canvasHeight = GPanel.CANVAS_HEIGHT
         self.canvasWidth = GPanel.CANVAS_WIDTH
         self.bottomLeftOrigin = True
+        self.isDisposedBool = False
         if len(args) == 0:
             pass
         elif len(args) == 1:
@@ -120,25 +121,16 @@ class GPanel:
         # This helps with getting the pixel color, as the PixiJS view background
         # is always considered to be black, no matter what color it is.
         self.bgGraphics = PIXI.Graphics.new()
-        self.bgGraphics.beginFill(0xFFFFFF)
-        self.bgGraphics.drawRect(0, 0, self.canvasWidth, self.canvasHeight)
-        self.bgGraphics.endFill()
+        self.bgGraphics.rect(0, 0, self.canvasWidth, self.canvasHeight)
+        self.bgGraphics.fill(0xFFFFFF)
 
         # We use a global graphics object for each draw operation. Immensly increases
         # performance. It is important to always call `graphics.endFill()` and
         # `graphics.lineStyle(0)` to properly reset the fill and line styles for the
         # next draw operation
         self.graphics = PIXI.Graphics.new()
-
-        import pyodide_js
-        canvas = pyodide_js.canvas.getCanvas2D()
-        self._app = PIXI.Application.new(
-            view=canvas,
-            backgroundColor=0xFFFFFF,
-            width=self.canvasWidth,
-            height=self.canvasHeight,
-            antialias=True,
-        )
+        import js
+        self._app = PIXI.Application.new()
 
         self._app.stage.addChild(self.bgGraphics)
         self._app.stage.addChild(self.graphics)
@@ -199,6 +191,17 @@ class GPanel:
             self.addEvent(EventTypes.keydown, keyCodePressed, code=True)
         if keyCodeReleased is not None:
             self.addEvent(EventTypes.keyup, keyCodeReleased, code=True)
+
+    async def setup(self):
+        import pyodide_js
+        canvas = pyodide_js.canvas.getCanvas2D()
+        await self._app.init(
+            canvas=canvas,
+            backgroundColor=0xFFFFFF,
+            width=self.canvasWidth,
+            height=self.canvasHeight,
+            antialias=True,
+        )
 
     @property
     def winWidth(self):
@@ -313,6 +316,10 @@ class GPanel:
         global error_list
         error_list = []
 
+    def dispose(self):
+        self.isDisposedBool = True
+        defaultrunner.callback("closeTab", data=["gpanel"])
+
     def __convertCoordsToPixiJS(self, x, y) -> tuple[float, float]:
         """
         Takes given GPanel coordinates and returns their equivalent in
@@ -357,6 +364,8 @@ class GPanel:
         self._app.stage.addChild(self.bgGraphics)
         self._app.stage.addChild(sprite)
         self._app.stage.addChild(self.graphics)
+        if hasattr(self, "fixedContainer"):
+            self._app.stage.addChild(self.fixedContainer)
 
     def window(self, xmin, xmax, ymin, ymax):
         """
@@ -375,7 +384,7 @@ class GPanel:
     def windowSize(self, x, y):
         self.canvasHeight = y
         self.canvasWidth = x
-        self._app.renderer.resize(x, y)
+        self._app.renderer.render.resize(x, y)
 
     def erase(self):
         """
@@ -386,7 +395,7 @@ class GPanel:
         self.graphics.clear()
         self._app.stage.addChild(self.bgGraphics)
         self._app.stage.addChild(self.graphics)
-        self._app.renderer.background.color = 0xFFFFFF
+        self._app.render.backgroundColor = 0xFFFFFF
         self.bgGraphics.tint = 0xFFFFFF
 
     def setBgColor(self, color: Color):
@@ -395,16 +404,23 @@ class GPanel:
         """
         oldColor = self.bgColor
         self.bgColor = color
-        self._app.renderer.background.color = color.value
+        self._app.render.backgroundColor = color.value
         self.bgGraphics.tint = color.value
         return oldColor
 
-    def setColor(self, color: Color):
+    def setColor(self, *args):
         """
         Sets the line and fill color
         """
         oldColor = self.color
-        self.color = color
+        if len(args) == 1 and isinstance(args[0], Color):
+            self.color = args[0]
+        elif len(args) == 1:
+            self.color = makeColor(args[0])
+        elif len(args) == 2 and type(args[1]) in [float]:
+            self.color = makeColor(args[0], args[1])
+        elif len(args) == 3 or len(args) == 4:
+            self.color = makeColor(args)
         return oldColor
 
     def setLineWidth(self, width: int | float):
@@ -431,9 +447,9 @@ class GPanel:
         x1, y1 = self.__convertCoordsToPixiJS(x1, y1)
         x2, y2 = self.__convertCoordsToPixiJS(x2, y2)
         graphics = self.graphics
-        graphics.lineStyle(self.lineWidth, self.color.value)
         graphics.moveTo(x1, y1)
         graphics.lineTo(x2, y2)
+        graphics.stroke(width=self.lineWidth, color=self.color.value)
         return graphics
 
     def draw(self, x: float, y: float):
@@ -444,6 +460,9 @@ class GPanel:
         graphics = self.line(self.x, self.y, x, y)
         self.move(x, y)
         return graphics
+
+    def title(self, title):
+        defaultrunner.callback("title", data=["canvas", title])
 
     def text(
         self,
@@ -471,11 +490,10 @@ class GPanel:
 
         if backgroundColor.alpha > 0:
             graphics = self.graphics
-            graphics.beginFill(backgroundColor.value, backgroundColor.alpha)
-            graphics.drawRect(text_obj.x, text_obj.y,
-                              text_obj.width, text_obj.height)
-            graphics.endFill()
-
+            graphics.rect(text_obj.x, text_obj.y,
+                          text_obj.width, text_obj.height)
+            graphics.fill(color=backgroundColor.value,
+                          alpha=backgroundColor.alpha)
         self._app.stage.addChild(text_obj)
         return text_obj
 
@@ -484,9 +502,9 @@ class GPanel:
         Draws a circle with the given radius. Center point
         is on the cursor.
         """
-        return self.ellipse(radius, radius, fill)
+        return self.ellipse(radius, radius, fill, False)
 
-    def ellipse(self, a, b, fill=False):
+    def ellipse(self, a, b, fill=False, skewed=True):
         """
         Draws an ellipse with the given semi-major and semi-minor axis lengths.
         Center point is on the cursor.
@@ -495,18 +513,19 @@ class GPanel:
         graphics = self.graphics
 
         # Calculate the scaled sizes of the ellipse
-        width = a / (self.xmax - self.xmin) * self.winWidth
-        height = b / (self.ymax - self.ymin) * self.winHeight
-
-        if fill:
-            graphics.beginFill(self.color.value, self.color.alpha)
-            graphics.lineStyle(0)
+        if skewed:
+            width = a / (self.xmax - self.xmin) * self.winWidth
+            height = b / (self.ymax - self.ymin) * self.winHeight
         else:
-            graphics.lineStyle(
-                self.lineWidth, self.color.value, self.color.alpha)
-        graphics.drawEllipse(x, y, width, height)
+            # if skewing is off, the size is calculated according to the x axis
+            width = a / (self.xmax - self.xmin) * self.winWidth
+            height = b / (self.xmax - self.xmin) * self.winWidth
+        graphics.ellipse(x, y, width, height)
         if fill:
-            graphics.endFill()
+            graphics.fill(color=self.color.value, alpha=self.color.alpha)
+        else:
+            graphics.stroke(
+                width=self.lineWidth, color=self.color.value, alpha=self.color.alpha)
         return graphics
 
     def rectangle(self, x: float, y: float, width: float, height: float, fill=False):
@@ -519,15 +538,13 @@ class GPanel:
         # adjust height, since pixijs draws rectangle from top-left instead of bottom-left like gpanel
         y -= height
         graphics = self.graphics
+        graphics.rect(x, y, width, height)
         if fill:
-            graphics.beginFill(self.color.value, self.color.alpha)
-            graphics.lineStyle(0)
+            graphics.fill(color=self.color.value, alpha=self.color.alpha)
         else:
-            graphics.lineStyle(
-                self.lineWidth, self.color.value, self.color.alpha)
-        graphics.drawRect(x, y, width, height)
-        if fill:
-            graphics.endFill()
+            graphics.stroke(
+                width=self.lineWidth, color=self.color.value, alpha=self.color.alpha)
+        self.render()
         return graphics
 
     def __bezierArc(
@@ -597,19 +614,17 @@ class GPanel:
             pixi_points.append(x)
             pixi_points.append(y)
 
-        if fill:
-            graphics.beginFill(self.color.value, self.color.alpha)
-            graphics.lineStyle(0)
-        else:
-            graphics.lineStyle(
-                self.lineWidth, self.color.value, self.color.alpha)
-
-        graphics.drawPolygon(*pixi_points)
+        graphics.moveTo(pixi_points[0], pixi_points[1])
+        for i in range(2, len(pixi_points), 2):
+            graphics.lineTo(pixi_points[i], pixi_points[i+1])
+        graphics.lineTo(pixi_points[0], pixi_points[1])
 
         if fill:
-            graphics.endFill()
+            graphics.fill(color=self.color.value, alpha=self.color.alpha)
         else:
-            graphics.lineStyle(0)
+            graphics.stroke(width=self.lineWidth,
+                            color=self.color.value, alpha=self.color.alpha)
+        return graphics
 
     def quadraticBezier(self, x1, y1, xc, yc, x2, y2):
         """
@@ -620,10 +635,10 @@ class GPanel:
         x2_pixi, y2_pixi = self.__convertCoordsToPixiJS(x2, y2)
 
         graphics = self.graphics
-        graphics.lineStyle(self.lineWidth, self.color.value, self.color.alpha)
         graphics.moveTo(x1_pixi, y1_pixi)
         graphics.quadraticCurveTo(xc_pixi, yc_pixi, x2_pixi, y2_pixi)
-        graphics.lineStyle()
+        graphics.stroke(width=self.lineWidth,
+                        color=self.color.value, alpha=self.color.alpha)
 
     def cubicBezier(
         self, x1, y1, xc1, yc1, xc2, yc2, x2, y2, fill=False, extraMove=None
@@ -641,34 +656,28 @@ class GPanel:
         x2_pixi, y2_pixi = self.__convertCoordsToPixiJS(x2, y2)
 
         graphics = self.graphics
-        if fill:
-            graphics.beginFill(self.color.value, self.color.alpha)
-            # graphics.lineStyle(0) ?
-        else:
-            graphics.lineStyle(
-                self.lineWidth, self.color.value, self.color.alpha)
-
         graphics.moveTo(x1_pixi, y1_pixi)
         graphics.bezierCurveTo(
             xc1_pixi, yc1_pixi, xc2_pixi, yc2_pixi, x2_pixi, y2_pixi)
+        graphics.stroke(
+            width=self.lineWidth, color=self.color.value, alpha=self.color.alpha)
         if fill:
             if (
                 extraMove
             ):  # extra coordinates to combine two filled arcs into a single one
                 x, y = self.__convertCoordsToPixiJS(extraMove[0], extraMove[1])
                 graphics.lineTo(x, y)
-            graphics.endFill()
+            graphics.fill(color=self.color.value, alpha=self.color.alpha)
         else:
-            graphics.lineStyle(0)
+            graphics.stroke(0)
 
     def __point(self, x, y):
         """
         Takes pixijs coordinates as arguments
         """
         graphics = self.graphics
-        graphics.beginFill(self.color.value, self.color.alpha)
-        graphics.drawRect(x, y, 1, 1)
-        graphics.endFill()
+        graphics.rect(x, y, 1, 1)
+        graphics.fill(color=self.color.value, alpha=self.color.alpha)
 
     def point(self, x, y):
         """
@@ -684,11 +693,36 @@ class GPanel:
         x, y = self.__convertCoordsToPixiJS(x, y)
         x, y = int(x), int(y)
         self._app.render()  # important for the correct pixels to be extracted
-        pixels = self._app.renderer.extract.pixels()
+        pixels = self._app.renderer.extract.pixels(self._app.stage).pixels
         pixels = pixels.to_py()
         index = 4 * (x + y * self.winWidth)
         rgb = [pixels[index], pixels[index + 1], pixels[index + 2]]
         return makeColor(rgb, pixels[index + 3] / 255)
+
+    def drawGrid(
+        self, xmin, xmax, ymin, ymax, xcells, ycells, color: Color | None = None
+    ):
+        oldColor = self.color
+        self.setColor(self.color if color is None else color)
+        xtext = xmin - (30 / self.winHeight * (self.xmax - self.xmin))
+        for i in range(ycells + 1):
+            y = ymin + (ymax - ymin) / ycells * i
+            self.line(xmin, y, xmax, y)
+            if y == int(y):
+                text = str(int(y))
+            else:
+                text = f"{y:.2g}"
+            self.text(xtext, y, text)
+        ytext = ymin - (30 / self.winHeight * (self.ymax - self.ymin))
+        for i in range(xcells + 1):
+            x = xmin + (xmax - xmin) / xcells * i
+            self.line(x, ymin, x, ymax)
+            if x == int(x):
+                text = str(int(x))
+            else:
+                text = f"{x:.2g}"
+            self.text(x, ytext, text)
+        self.setColor(oldColor)
 
     def fill(self, x, y, color: Color, colorToReplace: Color | None = None):
         """
@@ -772,3 +806,50 @@ class GPanel:
             await asyncio.sleep(ASYNCIO_SLEEP_TIME)
             sleep(0.05)
         return self.lastPressed["keyCode"]
+
+    def addStatusBar(self, height: int):
+        raise NotImplementedError()
+        # style = PIXI.TextStyle.new({
+        #     "fill": "black",
+        #     "fontSize": 14,
+        #     "fontFamily": "monospace"
+        # })
+        # text_sprite = PIXI.Text.new("", style)
+        # screen_w = self._app.screen.width
+        # screen_h = self._app.screen.height
+        # text_bg = PIXI.Sprite.new(PIXI.Texture.WHITE)
+        # text_bg.width = screen_w
+        # text_bg.height = height
+        # text_bg.x = 0
+        # text_bg.y = screen_h
+        # text_bg.anchor.set(0, 1)
+
+        # stripe = PIXI.Sprite.new(PIXI.Texture.WHITE)
+        # stripe.tint = 0x000000
+        # stripe.width = screen_w
+        # stripe.height = 2
+        # stripe.x = 0
+        # stripe.y = screen_h - height
+        # stripe.anchor.set(0, 0)
+
+        # text_sprite.x = 10
+        # text_sprite.y = screen_h - height / 2
+        # text_sprite.anchor.set(0, 0.5)
+
+        # if not hasattr(self, "fixedContainer"):
+        #     self.fixedContainer = PIXI.Container.new()
+        #     self._app.stage.addChild(self.fixedContainer)
+
+        # self.fixedContainer.addChild(text_bg)
+        # self.fixedContainer.addChild(stripe)
+        # self.fixedContainer.addChild(text_sprite)
+
+        # self.statusText = text_sprite
+        # self.statusBG = text_bg
+        # self._app.renderer.render(self._app.stage)
+
+    def setStatusText(self, text: str):
+        raise NotImplementedError()
+        # if hasattr(self, "statusText"):
+        #     self.statusText.text = text
+        #     self._app.renderer.render(self._app.stage)

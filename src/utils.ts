@@ -35,8 +35,19 @@ export function codeObjectToUrlArg(
  */
 function codeUrlArgtoObject(
   compressedCode: string,
+  vanilla: boolean,
 ): Record<string, { name: string; data: string }> {
-  const codeJson = LZString.decompressFromBase64(unescape(compressedCode));
+  let codeJson = LZString.decompressFromBase64(unescape(compressedCode));
+  if (vanilla) {
+    codeJson = codeJson.replace(
+      /(?<="data":[\s\S]*)repeat:\\n/gi,
+      "while True:\\n",
+    );
+    codeJson = codeJson.replace(
+      /(?<="data":[\s\S]*)repeat\s(\d+):\\n/gi,
+      "for _ in range(int($1)):\\n",
+    );
+  }
   let codeList: any[];
   try {
     codeList = JSON.parse(codeJson) as { name: string; data: string }[];
@@ -105,7 +116,11 @@ export async function parseUrlConfig(
       : [];
   }
   if ("code" in config && config.code) {
-    config.code = codeUrlArgtoObject(config.code as string);
+    if (config.vanilla_python == "true") {
+      config.code = codeUrlArgtoObject(config.code as string, true);
+    } else {
+      config.code = codeUrlArgtoObject(config.code as string, false);
+    }
   }
   if ("prog" in config) {
     config.code = await loadProgFromUrl(config.prog as string);
@@ -121,8 +136,6 @@ export async function parseUrlConfig(
       const { canvasInLayout } = storeToRefs(appStateStore());
       canvasInLayout.value = false;
     }
-  } else {
-    config.layout = ["Editor", ["Canvas", "Console"]];
   }
   return config;
 }

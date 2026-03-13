@@ -1,5 +1,6 @@
 from runner.runner import defaultrunner
 import time
+from TigerPython.errors import NotImplementedError
 
 
 class Metronome:

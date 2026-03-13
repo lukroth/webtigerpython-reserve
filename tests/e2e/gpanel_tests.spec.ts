@@ -183,4 +183,67 @@ repeat 9:
 NameError: name 'fillRrectangle' is not defined. Did you mean: 'fillRectangle'?
 `);
   });
+
+  test("drawgrid with 2 args", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gpanel import *
+
+makeGPanel(-10, 110, -100, 1100)
+drawGrid(0, 100, "blue")
+        `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("drawGrid2.png");
+  });
+
+  test("X11Color test", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gpanel import *
+
+# K5 glass
+B = 1.5220
+C = 4590  # nanometer^2
+# Cauchy equation for refracting index
+def n(wavelength):
+    return B + C / (wavelength * wavelength)
+
+makeGPanel(-1, 1, -1, 1)
+title("Refracting at the K5 glass")
+bgColor("black")
+setColor("white")
+line(-1, 0, 1, 0)
+
+
+lineWidth(4)
+line(-1, 1, 0, 0)
+lineWidth(1)
+
+sineAlpha = 0.707
+
+for i in range(51):
+     wavelength = 380 + 8 * i
+     setColor(X11Color.wavelengthToColor(wavelength))
+     sineBeta = sineAlpha / n(wavelength)
+     x = (sineBeta - 0.45) * 100 - 0.5  # magnification
+     line(0, 0, x, -1)
+        `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("X11Color.png");
+  });
+
+  test("drawPanelGrid test", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gpanel import *
+
+p1 = GPanel(-10, 110, -0.1, 1.1)
+drawPanelGrid(p1, 0, 50, 0, 1.0, "pink")
+        `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("drawpanelgrid.png");
+  });
 });

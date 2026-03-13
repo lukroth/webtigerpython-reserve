@@ -1,20 +1,46 @@
 <template>
-  <VueFlow :nodes="nodes" :edges="edges" data-testid="debugger-canvas">
-    <template #node-parent="props">
-      <ParentNode v-bind="props" />
-    </template>
-    <template #node-element="props">
-      <HandleNode v-bind="props" />
-    </template>
-    <Controls
-      position="top-right"
-      :showInteractive="false"
-      :fitViewParams="{ padding: 0.2 }"
-    >
-    </Controls>
-    <Background :size="1" bgColor="rgb(var(--v-theme-primary))" />
-    <!-- <MiniMap /> -->
-  </VueFlow>
+  <v-hover v-slot="{ isHovering, props }">
+    <v-card class="h-100" v-bind="props">
+      <v-overlay
+        :model-value="!!isHovering"
+        class="align-start justify-end ma-3"
+        :scrim="false"
+        contained
+        persistent
+        no-click-animation
+      >
+        <v-btn class="mr-2" icon @click="zoomIn" color="white">
+          <v-icon size="large">mdi-magnify-plus-outline</v-icon>
+        </v-btn>
+
+        <v-btn class="mr-2" icon @click="zoomOut" color="white">
+          <v-icon size="large">mdi-magnify-minus-outline</v-icon>
+        </v-btn>
+
+        <v-btn icon @click="fitView" color="white">
+          <v-icon size="large">mdi-target-variant</v-icon>
+        </v-btn>
+      </v-overlay>
+
+      <VueFlow :nodes="nodes" :edges="edges" data-testid="debugger-canvas">
+        <template #node-parent="props">
+          <ParentNode v-bind="props" />
+        </template>
+
+        <template #node-element="props">
+          <HandleNode v-bind="props" />
+        </template>
+
+        <Controls
+          :show-interactive="false"
+          :show-zoom="false"
+          :show-fit-view="false"
+        />
+        <Background :size="1" bgColor="rgb(var(--v-theme-primary))" />
+        <!-- <MiniMap /> -->
+      </VueFlow>
+    </v-card>
+  </v-hover>
 </template>
 
 <script lang="ts">
@@ -73,12 +99,15 @@ export default defineComponent({
         element.style = {};
       });
     });
-
     const { edges, nodes } = storeToRefs(debuggerStore());
+    const { zoomIn, zoomOut, fitView } = useVueFlow();
 
     return {
       nodes,
       edges,
+      zoomIn,
+      zoomOut,
+      fitView,
     };
   },
 });

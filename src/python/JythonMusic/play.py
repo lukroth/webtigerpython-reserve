@@ -8,6 +8,7 @@ from .envelope import Envelope
 from .midi_helper import *
 from .registry import _channel_parts_registry, _channel_instrument_overrides
 from .constants import *
+from TigerPython.errors import NotImplementedError
 
 
 class Play:

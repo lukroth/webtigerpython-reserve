@@ -2,6 +2,7 @@ from . import constants
 import copy
 from .note import Note
 from runner.runner import defaultrunner
+from TigerPython.errors import NotImplementedError
 
 
 class Phrase:

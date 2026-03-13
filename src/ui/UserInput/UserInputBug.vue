@@ -1,6 +1,6 @@
 <template>
   <v-form ref="form">
-    <v-card @keydown.enter="sendBugReport" id="textInputContainer">
+    <v-card id="textInputContainer">
       <UserInputTitle :text="$t('UI-dialog.bug-report-title')" />
       <v-card-text>
         <div style="margin-bottom: 1.5em">

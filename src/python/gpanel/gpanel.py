@@ -4,12 +4,12 @@ Adapted from TigerJython GPanel module with a Canvas backend.
 """
 
 from .gpanel_core import GPanel, Size, Font, EventTypes, ASYNCIO_SLEEP_TIME
-from TigerPython import makeColor, Color
+from TigerPython import makeColor, Color, X11Color, NotImplementedError
 import asyncio
 import inspect
 from time import sleep
-from runner import set_autorender, set_repaint, is_async, defaultrunner
 import time
+from runner import set_autorender, set_repaint, is_async, defaultrunner
 
 # Global GPanel window. Is used in all GPanel functions.
 # Should not be modified outside of this scope.
@@ -123,6 +123,7 @@ def async_render(f):
     """
     Decorator to add around draw operations
     to ensure post-draw render operations are handled.
+    This includes keeping a count of drawn graphics to
     flatten the canvas.
     """
 
@@ -135,7 +136,7 @@ def async_render(f):
     async def _async_fn(*args, **kwargs):
         res = await is_async(f, *args, **kwargs)
         if _p:
-            _p.render()
+            await _p.render()
         global last_render_time
         if (time.time() - last_render_time) > 0.05:
             last_render_time = time.time()
@@ -204,6 +205,7 @@ async def makeGPanel(*args, **kwargs):
         _p = GPanel(*args, **kwargs)
     else:
         raise IllegalNumberOfArguments()
+    await _p.setup()
     return _p
 
 
@@ -365,38 +367,44 @@ def drawGrid(*args):
     - `drawGrid(x1, x2, y1, y2, xCells, yCells, color)`: Same, but in the given color.
     """
     isGPanelValid()
-    if len(args) == 4:
+    if len(args) == 2:
         __validateNumbers(*args)
-        __drawGrid(_p, args[0], args[1], args[2], args[3], 10, 10)
+        _p.drawGrid(args[0], args[1], 10, 10, 10 ,10)
+    elif len(args) == 3:
+        __validateNumbers(*args[:2])
+        color = args[2] if type(args[2]) == Color else makeColor(args[2])
+        _p.drawGrid(args[0], args[1], 10, 10, 10, 10, color)
+    elif len(args) == 4:
+        __validateNumbers(*args)
+        _p.drawGrid(args[0], args[1], args[2], args[3], 10, 10)
     elif len(args) == 5:
         __validateNumbers(*args[:4])
         color = args[4] if type(args[4]) == Color else makeColor(args[4])
-        __drawGrid(_p, args[0], args[1], args[2], args[3], 10, 10, color)
+        _p.drawGrid(args[0], args[1], args[2], args[3], 10, 10, color)
     elif len(args) == 6:
         __validateNumbers(*args)
-        __drawGrid(_p, args[0], args[1], args[2], args[3], args[4], args[5])
+        _p.drawGrid(args[0], args[1], args[2], args[3], args[4], args[5])
     elif len(args) == 7:
         __validateNumbers(*args[:6])
         color = args[6] if type(args[6]) == Color else makeColor(args[6])
-        __drawGrid(_p, args[0], args[1], args[2],
-                   args[3], args[4], args[5], color)
+        _p.drawGrid(args[0], args[1], args[2],
+                    args[3], args[4], args[5], color)
     else:
         raise IllegalNumberOfArguments()
 
+ 
+@async_render   
+def drawPanelGrid(p: GPanel, *args):
+    if p is None:
+        raise AttributeError("GPanel reference is None")
 
-def __drawGrid(
-    pa: GPanel, xmin, xmax, ymin, ymax, xcells, ycells, color: Color | None = None
-):
-    oldColor = pa.color
-    pa.setColor(pa.color if color is None else color)
-    for i in range(ycells + 1):
-        y = ymin + (ymax - ymin) / ycells * i
-        pa.line(xmin, y, xmax, y)
-    for i in range(xcells + 1):
-        x = xmin + (xmax - xmin) / xcells * i
-        pa.line(x, ymin, x, ymax)
-    pa.setColor(oldColor)
-
+    global _p
+    old_p = _p
+    try:
+        _p = p
+        drawGrid(*args)
+    finally:
+        _p = old_p
 
 async def delay(time):
     """
@@ -479,16 +487,7 @@ def setColor(*args):
     `Color` objects created from `makeColor`.
     """
     isGPanelValid()
-    if len(args) == 1 and isinstance(args[0], Color):
-        return _p.setColor(args[0])
-    elif len(args) == 1:
-        return _p.setColor(makeColor(args[0]))
-    elif len(args) == 2 and type(args[1]) in [float]:
-        return _p.setColor(makeColor(args[0], args[1]))
-    elif len(args) == 3 or len(args) == 4:
-        return _p.setColor(makeColor(args))
-    else:
-        raise IllegalNumberOfArguments()
+    _p.setColor(*args)
 
 
 def move(*args):
@@ -700,6 +699,7 @@ def rectangle(*args, fill=False):
         raise IllegalNumberOfArguments()
 
 
+@async_render
 def fillRectangle(*args):
     """
     Draws a filled rectangle.
@@ -753,7 +753,7 @@ def polygon(*args, fill=False):
     - `[[x1, ..., xn], [y1, ..., yn]]`
     """
     isGPanelValid()
-    if len(args) == 1 and type(args[0]) in [tuple, list] and len(args[0]) > 0:
+    if len(args) == 1 and type(args[0]) in [tuple, list] and len(args[0]) >= 0:
         if type(args[0][0]) in [tuple, list]:
             __validateCoordinates(*args[0])
             _p.polygon(args[0], fill)
@@ -989,7 +989,7 @@ def getPixelColor(*args):
     isGPanelValid()
     if len(args) == 1 and type(args[0]) in [tuple, list]:
         __validateCoordinates(args[0])
-        return Color(_p.getPixel(args[0][0], args[0][1]))
+        return makeColor(_p.getPixel(args[0][0], args[0][1]))
     elif len(args) == 1 and type(args[0]) == complex:
         return makeColor(_p.getPixel(args[0].real, args[0].imag))
     elif len(args) == 2:
@@ -1354,7 +1354,7 @@ def title(title: str):
     Sets the title of the GPanel window to the given string.
     """
     isGPanelValid()
-    defaultrunner.callback("title", data=["canvas", title])
+    return _p.title(title)
 
 
 async def mainloop():
@@ -1383,3 +1383,30 @@ def quit():
     global _p
     _p = None
     set_autorender(True)
+
+def dispose():
+    _p.dispose()
+
+def isDisposed():
+    return _p.isDisposedBool
+
+def addStatusBar(height: int):
+    """
+    adds a status bar at the bottom of the window with given height (in pixels)
+    """
+    isGPanelValid()
+    _p.addStatusBar(height)
+
+def setStatusText(text: str, font=None, color=None):
+    """
+    displays text in the status bar with given font and color (old text is erased)
+    """
+    isGPanelValid()
+    _p.setStatusText(text)
+
+def windowPosition(ulx: int, uly: int):
+    """
+    sets screen position (in pixels)
+    """
+    isGPanelValid()
+    raise NotImplementedError("windowPosition() is not implemented in WebTigerPython")

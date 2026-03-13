@@ -1,7 +1,7 @@
 <template>
   <v-card class="mx-auto" density="compact" :id="title">
     <v-card-text>
-      <vue-markdown :source="description" />
+      <vue-markdown :source="description!" />
     </v-card-text>
     <v-expand-transition>
       <div v-if="show">

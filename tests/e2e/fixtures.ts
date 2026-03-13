@@ -105,15 +105,27 @@ export class WTPPage {
   }
 
   async awaitPyodideReady() {
-    await this.runButton.click({ timeout: 300000 });
+    while (true) {
+      const childrenCount = await this.alertContainer().evaluate(
+        (el) => el.children.length,
+      );
+      if (childrenCount === 0) {
+        break;
+      }
+      await this.page.waitForTimeout(2000);
+    }
   }
 
   async checkOutput(outputText: string) {
     await expect(this.console).toHaveText(outputText);
   }
 
-  async checkOutputContains(outputText: string) {
-    await expect(this.console).toContainText(outputText);
+  async waitForOutput(outputText: string) {
+    await expect(this.console).toContainText(outputText, { timeout: 180000 });
+  }
+
+  async checkOutputContains(outputText: string, options = {}) {
+    await expect(this.console).toContainText(outputText, options);
   }
 
   async getConsoleOutput() {
@@ -125,5 +137,18 @@ export class WTPPage {
     if (await decline.isVisible()) {
       await decline.click();
     }
+  }
+
+  async activateSimulator() {
+    await this.page
+      .locator('iframe[title="WTP"]')
+      .contentFrame()
+      .getByRole("button", { name: "Start simulator" })
+      .click();
+    await this.page.waitForTimeout(500);
+  }
+
+  async startSimulator() {
+    await this.page.getByTestId("startSimulatorBtn").click();
   }
 }

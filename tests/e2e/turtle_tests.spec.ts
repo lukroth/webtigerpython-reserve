@@ -12,6 +12,34 @@ test.describe("Application", () => {
     testInfo.snapshotSuffix = "";
   });
 
+  /**
+   * This is a performance test that runs a simple turtle program 100 times
+   * and checks that the maximum execution time is below a certain threshold
+   * and that the execution times are consistent (max less than twice min).
+   */
+  test("100 executions", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gturtle import *
+repeat 4:
+  forward(100)
+  left(90)
+      `);
+    let timelist = [];
+    for (let i = 0; i < 100; i++) {
+      var start = new Date().getTime();
+      await WTPpage.runCode();
+      await WTPpage.execDone();
+      var end = new Date().getTime();
+      var time = end - start;
+      timelist.push(time);
+    }
+    let max = Math.max(...timelist);
+    let min = Math.min(...timelist);
+    expect(max).toBeLessThan(10000); // max 10s
+    expect(max / min).toBeLessThan(2); // max twice as long as min
+  });
+
   test("makeTurtle", async ({ page }) => {
     await WTPpage.awaitPyodideReady();
     await WTPpage.updateEditorContent("from gturtle import *\nmakeTurtle()");
@@ -347,12 +375,12 @@ my_special_color = makeColor(120, 80, 50, 0.1)
 setPenColor(my_special_color)
 setPos(-190,0)
 setFontSize(72)
-setFont("Edwardian Script ITC")
+setFont("Brush Script MT")
 label(text)
       `);
     await WTPpage.runCode();
     await WTPpage.execDone();
-    await expect(WTPpage.canvas).toHaveScreenshot("writeWithColor.png");
+    await expect(WTPpage.canvas).toHaveScreenshot("labelWriteWithColor.png");
   });
 
   test("pointsRounding", async ({ page }) => {
@@ -493,6 +521,112 @@ repeat 10:
   File "main.py", line 4, in <module>
     print(headin())
 NameError: name 'headin' is not defined. Did you mean: 'heading'?
+`);
+  });
+  test("various new functions", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gturtle import *
+
+
+setColor("blue")
+print(getColor())
+print(getColorStr())
+setFontSize(72)
+print(getTextHeight())
+print(direction(10, 10))
+stampTurtle()
+forward(100)
+penErase()
+forward(100)
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("variousNewFunctions.png");
+    await WTPpage.checkOutput(`
+Color(red: 0.0, green: 0.0, blue: 1.0)
+blue
+72
+45.0
+`);
+  });
+
+  test("dot with colors", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+import turtle
+
+turtle.delay(500)
+turtle.ht()
+
+turtle.dot(200, "red")
+turtle.dot(180, "orange")
+turtle.dot(160, "yellow")
+turtle.dot(140, "green")
+turtle.dot(120, "blue")
+turtle.dot(100, "indigo")
+turtle.dot(80, "violet")
+turtle.dot(60, "white")
+
+turtle.write("GFG", align="center", font=("Verdana", 12, "bold"))
+
+turtle.done()
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("dotColors.png");
+  });
+
+  test("turtle instance as arg for distance()", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from turtle import *
+t1 = Turtle()
+t2 = Turtle()
+t2.forward(100)
+print(t1.distance(t2))
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("turtleDistance.png");
+    await WTPpage.checkOutput(`
+100.0
+`);
+  });
+
+  test("screensize function", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from turtle import *
+
+screensize(500,200, "blue")
+print(screensize())
+forward(100)
+backward(200)
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("screensize.png");
+    await WTPpage.checkOutput(`
+500,200
+`);
+  });
+
+  test("setup function", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from turtle import *
+
+setup(.1,.1)
+print(screensize())
+forward(100)
+backward(200)
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("setup.png");
+    await WTPpage.checkOutput(`
+80,60
 `);
   });
 });

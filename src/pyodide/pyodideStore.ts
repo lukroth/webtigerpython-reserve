@@ -12,8 +12,9 @@ import { appStateStore } from "@/appStateStore";
 import { handleSQL, handleSQLLoad } from "@/database/handleDatabase";
 import { deviceStore } from "@/devices/deviceStore";
 import { handleKeyboardQuery, logKeys } from "@/keyBoardState";
+import { injectWorker as injectAudioWorker } from "@/sound/fakeAudioContext";
 import { alertStore } from "@/ui/Alerts/alertStore";
-import { injectStore } from "@/ui/CanvasTabs/gpanel/gpanel";
+import { injectStore as injectCanvasStore } from "@/ui/CanvasTabs/gpanel/gpanel";
 import { handleTurtle } from "@/ui/CanvasTabs/gturtle/handleTurtle";
 import { tabStore } from "@/ui/CanvasTabs/tabStore";
 import { consoleStore } from "@/ui/Console/consoleStore";
@@ -37,7 +38,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
   let pyodideWorker: Worker;
   let taskClient: any;
   let taskClientRef = ref();
-  let comlinkWrapper: any;
+  let comlinkWrapper: Comlink.Remote<any>;
   let channel = makeChannel();
   let aborted = false;
   let musicStore: any = null;
@@ -61,15 +62,23 @@ export const pyodideStore = defineStore("pyodideStore", () => {
 
   /**
    *
+   * @param reload
    * @param callback a callback that is executed on successfull execution of the pyodide init queue. mostly used to execute python
    */
-  function pyodideInitQueue(callback: (() => void) | null = null) {
+  function pyodideInitQueue(
+    reload: boolean = true,
+    callback: (() => void) | null = null,
+  ) {
     let [clearAlert, percentage] = alertStore().showLoadAlert(
       "info",
       "pyodide.loading",
     );
     const { execState } = storeToRefs(appStateStore());
-    execState.value = "init";
+    if (reload) {
+      execState.value = "reload";
+    } else {
+      execState.value = "init";
+    }
     pyodideInitQueueHelper()
       .then(() => {
         postToParent("pythonReady");
@@ -98,7 +107,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
         // if output is text, write it to the output
         if (
           "type" in outputObj &&
-          outputObj.type == "stdout" &&
+          (outputObj.type == "stdout" || outputObj.type == "stderr") &&
           "text" in outputObj
         ) {
           consoleStore().appendOutput(String(outputObj.text));
@@ -241,13 +250,17 @@ export const pyodideStore = defineStore("pyodideStore", () => {
         newTab.title = title;
         const canvas = newTab.canvas!;
 
-        injectStore(canvas, pyodideWorker);
+        injectCanvasStore(canvas, pyodideWorker);
         let offscreenCanvas = canvas.transferControlToOffscreen();
         comlinkWrapper.initCanvas(
           Comlink.transfer(offscreenCanvas, [offscreenCanvas]),
           tabStore().size(),
           timestamp,
         );
+        break;
+      case "audiocontext":
+        let audioContextTimestamp = data.data[0];
+        injectAudioWorker(comlinkWrapper, audioContextTimestamp);
         break;
       case "title":
         let tabType = data.data[0];
@@ -266,6 +279,16 @@ export const pyodideStore = defineStore("pyodideStore", () => {
           data.data.extras ? data.data.extras : {},
         );
         break;
+      case "img":
+        let img = await tabStore().getTabByModule(data.module, "image");
+        img.data = data.data;
+        break;
+      case "closeTab":
+        let index = await tabStore().getTabIndexByModule(
+          data.data[0] as string,
+        );
+        tabStore().removeTab(index);
+        break;
     }
     // returns result and continues execution
     taskClient.writeMessage(result);
@@ -281,6 +304,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
     debug: boolean = false,
   ) {
     tabStore().clearTabs();
+    debuggerStore().resetDebugger();
 
     const { execState } = storeToRefs(appStateStore());
     aborted = false;

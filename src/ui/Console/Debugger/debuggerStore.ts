@@ -198,9 +198,11 @@ export const debuggerStore = defineStore("debuggerStore", () => {
 
       // Step 4: Clean up unreferenced details
       cleanUpUnreferencedDetails();
-      let retval = createNodesAndEdges(stackVariables.value);
-      edges.value = retval.edges;
-      nodes.value = retval.nodes;
+      if (stackVariables.value[0].depth >= 13) {
+        let retval = createNodesAndEdges(stackVariables.value);
+        edges.value = retval.edges;
+        nodes.value = retval.nodes;
+      }
     } catch (error) {
       console.error("Error in handleDebugger:", error);
     } finally {
@@ -328,6 +330,13 @@ export const debuggerStore = defineStore("debuggerStore", () => {
     }
   }
 
+  function resetDebugger() {
+    stackVariables.value.length = 0;
+    detailedVariables.value.length = 0;
+    cleanUpUnreferencedDetails();
+    createNodesAndEdges(stackVariables.value);
+  }
+
   function handleGenericComplexTypeLogic(
     key: string,
     id: number,
@@ -407,12 +416,12 @@ export const debuggerStore = defineStore("debuggerStore", () => {
   return {
     handleDebugger,
     stackVariables,
-    detailedVariables,
     highlightedVariables,
     debugStep,
     objectReferences,
     modes,
     edges,
     nodes,
+    resetDebugger,
   };
 });

@@ -17,6 +17,7 @@ import {
 } from "./SceneFunctions";
 
 import { Wall } from "../GameObjects/Wall";
+import { MbrobotPlusV3 } from "../robots/mbrobotPlusV3";
 import { simulatorLevelStore } from "./simulatorLevelStore";
 /**
  * Phaser scene with Environement Editor
@@ -229,6 +230,13 @@ export class EditorScene
       );
     } else if (this.RobotType === "mbplus") {
       this.robot = new MbrobotPlus(
+        this,
+        this.startBox.x,
+        this.startBox.y,
+        this.startBox.rotation,
+      );
+    } else if (this.RobotType === "mbplusV3") {
+      this.robot = new MbrobotPlusV3(
         this,
         this.startBox.x,
         this.startBox.y,

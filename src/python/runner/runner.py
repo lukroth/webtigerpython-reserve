@@ -1,25 +1,28 @@
-from .async_parser import Asyncifier, request_stop, reset_stop
-import signal
-import micropip
-from importlib import reload
-from pyodide.ffi import unregister_js_module
-import math
-from .async_parser import Asyncifier
-from python_runner import PyodideRunner
-import friendly_traceback
-from friendly_traceback.core import FriendlyTraceback
-from TigerPython import addTPInputFunctions, addTPListFunctions, addTPTypeChecks
-import json
-import re
-import os
-import sys
-import asyncio
-import inspect
-import importlib
-from .overrides import patch_matplotlib, patch_sqlite3, patch_pygame
-import pkgutil
-import time
 import ast
+import asyncio
+import importlib
+import importlib.util
+import json
+import math
+import os
+import re
+import signal
+import sys
+import time
+from importlib import reload
+
+import friendly_traceback
+import micropip
+import pyodide_js
+from friendly_traceback.core import FriendlyTraceback
+from python_runner import PyodideRunner
+from TigerPython import (addTPInputFunctions, addTPListFunctions,
+                         addTPTypeChecks)
+
+from .async_parser import Asyncifier, request_stop, reset_stop
+from .overrides import (patch_bytesio, patch_matplotlib, patch_pygame,
+                        patch_pygame_example, patch_sqlite3, patch_pil,
+                        pygame_example_list)
 
 asyncifier = None
 
@@ -28,9 +31,11 @@ class WTPRunner(PyodideRunner):
     flags = dict()
     imports = []
     _sqlite_patched = False
+    _pil_patched = False
     _matplotlib_patched = False
     _pygame_patched = False
     _db_loaded_once = False
+    _pygame_patched_examples = False
 
     def __init__(self, *, callback=None, source_code="", filename="main.py"):
         super().__init__(callback=None, source_code=source_code, filename=filename)
@@ -50,8 +55,10 @@ class WTPRunner(PyodideRunner):
                 __builtins__.pop("sqrt", None)
         os.environ["MPLBACKEND"] = "AGG"
         patch_matplotlib(self)
+        patch_pil(self)
         patch_pygame(self)
         patch_sqlite3(self)
+        patch_bytesio(self)
         self.pygame_event_wait_async()
         return x
 
@@ -63,9 +70,9 @@ class WTPRunner(PyodideRunner):
         i.e., in any module that has been asyncified. by async_parser.
         """
         try:
-            import pygame.time
             import pygame.event
             import pygame.examples
+            import pygame.time
 
             async def pygame_async_event_wait(timeout=None):
                 timeout = int(timeout) if timeout is not None else None
@@ -184,6 +191,18 @@ class WTPRunner(PyodideRunner):
                 pass
             await asyncio.sleep(0)
 
+    async def loadAudioContext(self):
+        timestamp = str(time.time())
+        self.callback("audiocontext", data=[timestamp])
+        import js
+        audiocontext_timestamp = None
+        while audiocontext_timestamp != timestamp:
+            try:
+                audiocontext_timestamp = js.AudioContext.timestamp
+            except:
+                pass
+            await asyncio.sleep(0)
+
 
 defaultrunner = WTPRunner()
 
@@ -241,13 +260,34 @@ def get_imports(code):
                 imports.append(node.module)
         for i in range(len(imports)):
             imports[i] = imports[i].split('.')[0]
-
         return imports
     except:
         # if ast parsing fails, there is a syntax error in the code
         # which will be shown to the user. Setup etc. of libraries is not
         # necessary
         return []
+
+
+# Without this, numpy-tests is imported instead
+no_skip_imports = ['numpy']
+
+
+async def install_imports(imports):
+    for imp in imports:
+        if imp in no_skip_imports:
+            try:
+                await micropip.install(imp)
+            except:
+                pass
+        else:
+            pass
+            # try:
+            #     __import__(imp)
+            # except:
+            #     try:
+            #         await micropip.install(imp)
+            #     except Exception:
+            #         pass
 
 
 async def run_async(code, flags):
@@ -284,6 +324,8 @@ async def run_async(code, flags):
 
     # check if code is runnable
     imports = get_imports(code)
+
+    await install_imports(imports)
     defaultrunner.imports = imports
     mutually_exclusive_modules = ["gpanel", "pygame", "gamegrid"]
     mutually_exclusive_modules_in_code = [
@@ -316,22 +358,30 @@ async def run_async(code, flags):
 
     if 'gamegrid' in imports:
         await micropip.install("pygame-ce")
-        await defaultrunner.loadCanvas("pygame" "gamegrid")
+        await micropip.install("soundfile")
+        await defaultrunner.loadAudioContext()
+        await defaultrunner.loadCanvas("gamegrid", "gamegrid")
         await asyncio.sleep(0)
 
     if 'pygame' in imports:
         await defaultrunner.loadCanvas("pygame")
+        await defaultrunner.loadAudioContext()
         await asyncio.sleep(0)
+
+    if 'soundsystem' in imports:
+        await micropip.install("pygame-ce")
+        await micropip.install("soundfile")
+        await defaultrunner.loadAudioContext()
+        await asyncio.sleep(0)
+
     if 'rootRobot' in imports:
         defaultrunner.run('from rootRobot import resetPos \nresetPos()')
 
     # Asyncify pygame examples if pygame is used
-    if 'pygame' in imports or 'gamegrid' in imports:
-        import pygame.examples
-        for module in pkgutil.iter_modules(pygame.examples.__path__):
-            if module.name in code:
-                patch_module_to_async(importlib.import_module(
-                    f'pygame.examples.{module.name}'))
+    if 'pygame' in imports and "examples" in code:
+        for pygame_example in pygame_example_list:
+            if pygame_example in code:
+                await patch_pygame_example(pygame_example)
 
     def asyncified_signal_handler(sig, frame):
         request_stop()
@@ -339,7 +389,11 @@ async def run_async(code, flags):
     original_signal_handler = signal.getsignal(signal.SIGINT)
     try:
         # run code
-        if 'gpanel' in imports or 'pygame' in imports or 'gamegrid' in imports:
+        async_required_libraries = [
+            'gpanel', 'pygame', 'gamegrid', 'soundsystem']
+        asyncify_user_code = any(
+            lib in imports for lib in async_required_libraries)
+        if asyncify_user_code:
             randomized_name = "is_async" in code
             asyncifier = Asyncifier(randomized_name=randomized_name)
             signal.signal(signal.SIGINT, asyncified_signal_handler)
@@ -359,9 +413,10 @@ async def run_async(code, flags):
         # Cleanup Libraries
         signal.signal(signal.SIGINT, original_signal_handler)
         reset_stop()
+        import turtle
         if 'gturtle' in imports:
             defaultrunner.run('from gturtle import reset \nreset()')
-        elif 'turtle' in imports:
+        elif turtle.turtle_used():
             defaultrunner.run('from turtle import reset \nreset()')
         if 'gpanel' in imports:
             defaultrunner.run('from gpanel import quit \nquit()')
@@ -376,21 +431,3 @@ async def run_async(code, flags):
         # kill all tasks
         defaultrunner.run(
             'from runner import kill_all_tasks \nkill_all_tasks()')
-
-
-def patch_module_to_async(target_module):
-    src = inspect.getsource(target_module)
-    asyncifier = Asyncifier(
-        randomized_name='is_async' in src, asyncify_outside_functions=False)
-    async_src = asyncifier.convert_to_async(src)
-
-    # initiate the patched module contents with any attributs that usually get set by importing the module
-    patched_module_contents = {
-        k: v for k, v in target_module.__dict__.items() if k.startswith('__')}
-
-    # run the asyncified source code to obtain python objects from the asyncified code
-    exec(async_src, patched_module_contents)
-
-    # copy the patched python objects to the target module
-    for key, value in patched_module_contents.items():
-        setattr(target_module, key, value)

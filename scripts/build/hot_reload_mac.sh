@@ -17,6 +17,6 @@ while sleep 1; do
     if [ "$most_recent_time" -gt "$last_run_time" ]; then
         last_run_time=$most_recent_time
         echo "File changed: $most_recent_file - triggering rebuild..."
-        python3 build_package.py
+        python3 scripts/build/build_package.py
     fi
 done

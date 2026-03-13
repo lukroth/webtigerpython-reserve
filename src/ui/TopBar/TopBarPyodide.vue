@@ -2,7 +2,7 @@
   <v-btn
     @click.stop="() => handleRun(false)"
     color="success"
-    :loading="['running', 'init'].includes(execState)"
+    :loading="['running', 'init', 'reload'].includes(execState)"
     icon
     data-testid="runButton"
   >
@@ -16,7 +16,7 @@
     :disabled="execState != 'idle'"
     @click.stop="() => handleRun(true)"
     color="warning"
-    :loading="execState == 'init'"
+    :loading="['init', 'reload'].includes(execState)"
     icon
     data-testid="debugButton"
   >
@@ -55,7 +55,7 @@
     @click.stop="abortPyodide"
     color="error"
     icon
-    :disabled="execState == 'init'"
+    :disabled="['init', 'reload'].includes(execState)"
   >
     <v-icon size="x-large">mdi-stop</v-icon>
     <v-tooltip activator="parent" location="bottom"
@@ -93,7 +93,7 @@ export default defineComponent({
       if (execState.value == "idle") {
         pyodideStore().runPyodide(codeStore().code, debug);
       } else if (execState.value == "deferred") {
-        pyodideStore().pyodideInitQueue(() =>
+        pyodideStore().pyodideInitQueue(true, () =>
           pyodideStore().runPyodide(codeStore().code),
         );
       } else if (execState.value == "debug") {

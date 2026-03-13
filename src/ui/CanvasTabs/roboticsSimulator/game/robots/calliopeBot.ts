@@ -1,10 +1,10 @@
+import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
+import { InfraredSensor } from "./Parts/InfraredSensor";
+import { LedRed } from "./Parts/Led";
+import { TouchSensor } from "./Parts/TouchSensor";
+import { UltrasonicSensor } from "./Parts/Ultrasonic";
 import { Wheel } from "./Parts/Wheel";
 import { RobotInterface } from "./RobotInterface";
-import { UtrlasonicSensor } from "./Parts/Ultrasonic";
-import { InfraredSensor } from "./Parts/InfraredSensor";
-import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
-import { Led } from "./Parts/Led";
-import { TouchSensor } from "./Parts/TouchSensor";
 
 //offsets off different components
 const LEDofSet = { x: -17, y: -34 };
@@ -24,11 +24,11 @@ export class CalliopeBot
   wheelRight: Wheel;
   wheelLeftVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
   wheelRightVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
-  ultrasonicSensor: UtrlasonicSensor;
+  ultrasonicSensor: UltrasonicSensor;
   infraredSensorLeft: InfraredSensor;
   infraredSensorRight: InfraredSensor;
-  glowlightLeft: Led;
-  glowlightRight: Led;
+  glowlightLeft: LedRed;
+  glowlightRight: LedRed;
   blueInfraredLedLeft: Phaser.Physics.Matter.Sprite;
   blueInfraredLedRight: Phaser.Physics.Matter.Sprite;
   tsLeft: TouchSensor;
@@ -117,21 +117,25 @@ export class CalliopeBot
     );
 
     //add ultrasonic senor
-    this.ultrasonicSensor = new UtrlasonicSensor(
+    this.ultrasonicSensor = new UltrasonicSensor(
       scene as RoboticsSceneInterface,
       this,
     );
     //add LED's
-    this.glowlightLeft = new Led(
+    this.glowlightLeft = new LedRed(
       this.scene as RoboticsSceneInterface,
       this,
       LEDofSet,
     );
 
-    this.glowlightRight = new Led(this.scene as RoboticsSceneInterface, this, {
-      x: -LEDofSet.x,
-      y: LEDofSet.y,
-    });
+    this.glowlightRight = new LedRed(
+      this.scene as RoboticsSceneInterface,
+      this,
+      {
+        x: -LEDofSet.x,
+        y: LEDofSet.y,
+      },
+    );
 
     //add IR sensors and the 2 blue LED's
     this.blueInfraredLedLeft = this.scene.matter.add.sprite(

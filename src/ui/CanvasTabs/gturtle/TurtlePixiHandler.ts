@@ -1,16 +1,12 @@
-import { appStateStore } from "@/appStateStore";
 import { codeToKeyCodeMapping } from "@/keyBoardState";
-import { dispatchResize } from "@/utils";
-import { ColorOverlayFilter } from "@pixi/filter-color-overlay";
-import { OutlineFilter } from "@pixi/filter-outline";
-import * as UI from "@pixi/ui";
+import { dispatchResize, postToParent } from "@/utils";
 import { saveAs } from "file-saver";
 import * as Hammer from "hammerjs";
+import { OutlineFilter } from "pixi-filters";
 import * as PIXI from "pixi.js";
+import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { canvasStore } from "../canvasStore";
 import { TessGraphics } from "./pixiUtils";
-import magnifyMinus from "/assets/sprites/magnify-minus-outline.svg";
-import magnifyPlus from "/assets/sprites/magnify-plus-outline.svg";
-import recenter from "/assets/sprites/target-variant.svg";
 
 let ACCURACY = 10e6;
 
@@ -20,19 +16,19 @@ export class TurtleState {
   id: number;
   stamps: Array<number>;
   fillHistory: Array<{ name: string; params: number[] }>;
-  elements: Map<number, PIXI.DisplayObject> = new Map();
-  savedElements: Map<number, PIXI.DisplayObject> = new Map();
+  elements: Map<number, Container> = new Map();
+  savedElements: Map<number, Container> = new Map();
   fill: boolean;
   /** current speed of turtleSprite */
   speed: number;
   shapeName: string;
-  shapelist: { [key: string]: number[] };
+  shapeList: { [key: string]: number[] };
   svgList: { [key: string]: string };
   /** 1 if lines are being drawn 0 if they are not, not a boolean due to ease of use later */
   penDown: boolean;
   /** current pen color */
-  pencolor: any;
-  fillcolor: any;
+  penColor: any;
+  fillColor: any;
   /** current pen width */
   penWidth: number;
   shape: PIXI.Sprite | PIXI.Graphics;
@@ -64,9 +60,9 @@ export class TurtleState {
     this.stamps = [];
     this.fillHistory = [];
     this.fill = false;
-    this.speed = 10;
+    this.speed = 12;
     this.shapeName = "turtle";
-    this.shapelist = {
+    this.shapeList = {
       turtle: [
         16, 0, 14, -2, 10, -1, 7, -4, 9, -7, 8, -9, 5, -6, 1, -7, -3, -5, -6,
         -8, -8, -6, -5, -4, -7, 0, -5, 4, -8, 6, -6, 8, -3, 5, 1, 7, 5, 6, 8, 9,
@@ -91,8 +87,8 @@ export class TurtleState {
       rootRobot: "/assets/img/turtle-icons/rootrobot.svg",
     };
     this.penDown = true;
-    this.pencolor = "#000000";
-    this.fillcolor = "#000000";
+    this.penColor = "#000000";
+    this.fillColor = "#000000";
     this.penWidth = 1;
 
     // size
@@ -113,18 +109,14 @@ export class TurtlePixiHandler {
   private turtleContainer: PIXI.Container;
   private repaintContainer: PIXI.Container;
   private fixedContainer: PIXI.Container;
-  private uiContainer: PIXI.Container;
   private autoRepaint: boolean;
   private statusBG: PIXI.Sprite | null = null;
-  private statusText: PIXI.Text | null = null;
+  private statusText: PIXI.BitmapText | null = null;
   private isDragging: boolean = false;
   private dragStart: { x: number; y: number } = { x: 0, y: 0 };
   private panOffsetX: number = 0;
   private panOffsetY: number = 0;
   private zoomLevel: number = 1.0;
-  private zoomIn: UI.FancyButton;
-  private zoomOut: UI.FancyButton;
-  private recenterButton: UI.FancyButton;
   private hammer;
   private turtleMode: string = "standard";
   private events: {
@@ -133,16 +125,19 @@ export class TurtlePixiHandler {
     pos?: number[];
     keyCode?: number;
   }[] = [];
-  private eventMode = false;
+  public eventMode = false;
+  public fixedSizeCanvas = false;
   private resolveEventPromise: ((value: unknown) => void) | null = null;
   private rejectEventPromise: ((value: unknown) => void) | null = null;
 
   private pinchStart: number = 1;
 
-  private lineCap: { [id: string]: PIXI.LINE_CAP } = {
-    standard: PIXI.LINE_CAP.ROUND,
-    logo: PIXI.LINE_CAP.SQUARE,
+  private lineCap: { [id: string]: PIXI.LineCap } = {
+    standard: "round",
+    logo: "square",
   };
+
+  private durationTime: number = 10;
 
   /**
    * reset panning and zooming of the canvas
@@ -174,10 +169,11 @@ export class TurtlePixiHandler {
     this.pixiApp.renderer.render(this.turtleContainer);
 
     this.eventMode = false;
+    this.fixedSizeCanvas = false;
   }
 
   private handlePinch(scale: number) {
-    if (this.eventMode) {
+    if (this.eventMode || this.fixedSizeCanvas) {
       return;
     }
     let zoomFactor = scale / this.baseContainer.scale.x;
@@ -205,7 +201,7 @@ export class TurtlePixiHandler {
   /** Zooms into the center when a wheelevent is triggered */
   private handleWheel(event: WheelEvent) {
     event.preventDefault();
-    if (this.eventMode) {
+    if (this.eventMode || this.fixedSizeCanvas) {
       return;
     }
     const delta = event.deltaY;
@@ -214,7 +210,7 @@ export class TurtlePixiHandler {
   }
 
   /** Zoom via buttons */
-  private zoom(zoomFactor: number) {
+  public zoom(zoomFactor: number) {
     const centerX = this.pixiApp.screen.width / 2;
     const centerY = this.pixiApp.screen.height / 2;
     const currentPanOffsetX = this.panOffsetX;
@@ -242,61 +238,38 @@ export class TurtlePixiHandler {
     this.pixiApp.renderer.render(this.repaintContainer);
   }
 
-  private updateButtonPositions() {
-    // Calculate and update the button positions based on the resized UI container
-    const totalWidth =
-      this.recenterButton.width +
-      10 +
-      this.zoomIn.width +
-      10 +
-      this.zoomOut.width +
-      10;
-    this.zoomIn.x = this.pixiApp.renderer.width - totalWidth;
-    this.zoomOut.x = this.zoomIn.x + this.zoomIn.width + 10;
-    this.recenterButton.x = this.zoomOut.x + this.zoomOut.width + 10;
-    this.zoomIn.y = 10;
-    this.zoomOut.y = 10;
-    this.recenterButton.y = 10;
+  setCanvasSize(width: number, height: number) {
+    this.pixiApp.renderer.resize(width, height);
+    this.pixiApp.renderer.render(this.baseContainer);
+    this.fixedSizeCanvas = true;
   }
 
-  setCanvasSize(width: number, height: number) {
-    // Set the canvas size
-    this.pixiApp.renderer.resize(width, height);
-    // update buttons
-    this.updateButtons();
-    this.pixiApp.renderer.render(this.baseContainer);
-    this.pixiApp.renderer.render(this.uiContainer);
+  getCanvasSize() {
+    return (
+      this.pixiApp.renderer.screen.width, this.pixiApp.renderer.screen.height
+    );
   }
 
   /** initialize Canvas */
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.pixiApp = new PIXI.Application({
-      view: canvas,
-      resolution: 1,
-      antialias: true,
-      preserveDrawingBuffer: true,
-    });
-    (this.pixiApp.renderer as any).background.color = 0xffffff;
+    this.pixiApp = new PIXI.Application();
+
     this.baseContainer = new PIXI.Container();
     this.turtleContainer = new PIXI.Container();
     this.fixedContainer = new PIXI.Container();
-    this.uiContainer = new PIXI.Container();
     this.repaintContainer = new PIXI.Container();
     this.autoRepaint = true;
 
-    this.pixiApp.stage.addChild(this.repaintContainer as PIXI.DisplayObject);
-    this.pixiApp.stage.addChild(this.baseContainer as PIXI.DisplayObject);
-    this.pixiApp.stage.addChild(this.turtleContainer as PIXI.DisplayObject);
-    this.pixiApp.stage.addChild(this.uiContainer as PIXI.DisplayObject);
-    this.pixiApp.stage.addChild(this.fixedContainer as PIXI.DisplayObject);
+    this.pixiApp.stage.addChild(this.repaintContainer);
+    this.pixiApp.stage.addChild(this.baseContainer);
+    this.pixiApp.stage.addChild(this.turtleContainer);
+    this.pixiApp.stage.addChild(this.fixedContainer);
 
     canvas.addEventListener("pointerdown", this.handlePointerDown.bind(this));
     canvas.addEventListener("pointermove", this.handlePointerMove.bind(this));
     canvas.addEventListener("pointerup", this.handlePointerUp.bind(this));
     canvas.addEventListener("wheel", this.handleWheel.bind(this));
-    canvas.addEventListener("pointerenter", this.handlePointerEnter.bind(this));
-    canvas.addEventListener("pointerleave", this.handlePointerLeave.bind(this));
 
     window.addEventListener("keydown", this.handleKeyDown.bind(this));
     window.addEventListener("keyup", this.handleKeyUp.bind(this));
@@ -316,87 +289,19 @@ export class TurtlePixiHandler {
       event.preventDefault();
       this.handlePinch(this.pinchStart * event.scale);
     });
-
-    this.zoomIn = this.createButton(magnifyPlus);
-    this.zoomOut = this.createButton(magnifyMinus);
-    this.recenterButton = this.createButton(recenter);
   }
 
-  private createIcon(pic: string, color: PIXI.Color) {
-    const target = PIXI.Sprite.from(pic);
-
-    target.texture.baseTexture.on("loaded", () => {
-      const maxWidth = 35;
-      const maxHeight = 35;
-      const scale = Math.min(
-        maxWidth / target.width,
-        maxHeight / target.height,
-      );
-      icon.scale.set(scale);
-      icon.x = 50 / 2 - icon.width / 2;
-      icon.y = 50 / 2 - icon.height / 2;
+  public async init() {
+    await this.pixiApp.init({
+      view: this.canvas,
+      resolution: 1,
+      antialias: true,
+      preserveDrawingBuffer: true,
+      background: 0xffffff,
+      backgroundAlpha: 1,
     });
-    const maxWidth = 35;
-    const maxHeight = 35;
-    const scale = Math.min(maxWidth / target.width, maxHeight / target.height);
-
-    target.filters = [new ColorOverlayFilter(new PIXI.Color(color).toNumber())];
-    const icon = new UI.MaskedFrame({
-      target,
-      mask: new PIXI.Graphics().beginFill(color).drawCircle(100, 100, 150),
-    });
-    icon.scale.set(scale);
-    return icon;
-  }
-
-  private createButton(iconString: string): UI.FancyButton {
-    let theme = appStateStore().theme;
-    let textColor = new PIXI.Color(theme.current.colors["on-primary"]);
-    let bgColor = new PIXI.Color(theme.current.colors.primary);
-    let icon = this.createIcon(iconString, textColor);
-
-    let textColorArray = textColor.toArray();
-    let bgColorArray = bgColor.toArray();
-
-    let hoverColor = [];
-    let pressedColor = [];
-
-    for (var i = 0; i < textColorArray.length; i++) {
-      hoverColor.push(textColorArray[i] * 0.03 + bgColorArray[i] * 0.97);
-      pressedColor.push(textColorArray[i] * 0.2 + bgColorArray[i] * 0.8);
-    }
-
-    return new UI.FancyButton({
-      defaultView: new PIXI.Graphics()
-        .beginFill(bgColor)
-        .drawCircle(25, 25, 25),
-      hoverView: new PIXI.Graphics()
-        .beginFill(hoverColor)
-        .drawCircle(25, 25, 25),
-      pressedView: new PIXI.Graphics()
-        .beginFill(pressedColor)
-        .drawCircle(25, 25, 25),
-      icon,
-    });
-  }
-
-  private updateButtons() {
-    this.zoomIn.destroy();
-    this.zoomIn = this.createButton(magnifyPlus);
-    this.zoomOut.destroy();
-    this.zoomOut = this.createButton(magnifyMinus);
-    this.recenterButton.destroy();
-    this.recenterButton = this.createButton(recenter);
-
-    this.recenterButton.onPress.connect(() => this.resetCanvas());
-
-    this.zoomIn.onDown.connect(() => this.zoom(1.1));
-    this.zoomOut.onDown.connect(() => this.zoom(0.9));
-    this.updateButtonPositions();
-    this.uiContainer.addChild(this.recenterButton as PIXI.DisplayObject);
-    this.uiContainer.addChild(this.zoomIn as PIXI.DisplayObject);
-    this.uiContainer.addChild(this.zoomOut as PIXI.DisplayObject);
-    this.uiContainer.visible = false;
+    this.setEventMode(false);
+    this.setFixedSizeCanvas(false);
   }
 
   focus() {
@@ -424,30 +329,25 @@ export class TurtlePixiHandler {
 
   setEventMode(state: boolean) {
     this.eventMode = state;
+    canvasStore().eventMode = state;
   }
 
-  private handlePointerEnter() {
-    // Show the buttons when the Pointer enters the canvas
-    if (!this.eventMode) {
-      this.uiContainer.visible = true;
-    }
-  }
-
-  private handlePointerLeave(event: PointerEvent) {
-    // Hide the buttons when the Pointer leaves the canvas. however touch events have to be handled seperately in handlepointeroutside
-    if (event.pointerType == "touch") {
-    } else {
-      this.uiContainer.visible = false;
-    }
+  setFixedSizeCanvas(state: boolean) {
+    this.fixedSizeCanvas = state;
+    canvasStore().fixedSizeCanvas = state;
   }
 
   private pointerToTurtleCoords(x: number, y: number) {
     return [x - this.panOffsetX, -y + this.panOffsetY];
   }
+
+  private lastButton: number = 0;
+
   private handlePointerDown(event: PointerEvent) {
     this.focus();
     let pos = this.pointerToTurtleCoords(event.offsetX, event.offsetY);
     this.addEvent({ name: "click", key: event.buttons.toString(), pos });
+    this.lastButton = event.buttons;
     // Handle Pointer down event for panning
     if (event.isPrimary) {
       this.isDragging = true;
@@ -457,7 +357,12 @@ export class TurtlePixiHandler {
 
   private handlePointerMove(event: PointerEvent) {
     // Handle Pointer move event for dragging
-    if (this.isDragging && event.isPrimary && !this.eventMode) {
+    if (
+      this.isDragging &&
+      event.isPrimary &&
+      !this.eventMode &&
+      !this.fixedSizeCanvas
+    ) {
       const deltaX = event.clientX - this.dragStart.x;
       const deltaY = event.clientY - this.dragStart.y;
 
@@ -486,7 +391,7 @@ export class TurtlePixiHandler {
   private handlePointerUp(event: PointerEvent) {
     // Handle Pointer up event for dragging
     let pos = this.pointerToTurtleCoords(event.offsetX, event.offsetY);
-    this.addEvent({ name: "release", key: event.buttons.toString(), pos });
+    this.addEvent({ name: "release", key: this.lastButton.toString(), pos });
     if (event.isPrimary) {
       this.isDragging = false;
     }
@@ -494,16 +399,30 @@ export class TurtlePixiHandler {
 
   private handlePointerOutside(event: PointerEvent) {
     // if touch event outside of canvas happens, canvas ui elements should be disabled
-    if (
-      event.pointerType == "touch" &&
-      (event.target as HTMLElement).id != "canvas"
-    ) {
-      this.uiContainer.visible = false;
-    }
+    event.pointerType == "touch" &&
+      (event.target as HTMLElement).id != "canvas";
   }
   // -- General Pixi Functions --
 
-  addObject(obj: PIXI.DisplayObject, objID: number, turtleID: number) {
+  /** Send screenshot to parent window if embedded in iframe */
+  async sendBlobImage() {
+    if (!window.parent) {
+      return;
+    }
+    const blob = await this.screenshot("png");
+    const base64 = await this.blobToBase64(blob);
+    postToParent("screenshot", base64);
+  }
+
+  blobToBase64(blob: Blob) {
+    return new Promise((resolve, _) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  addObject(obj: PIXI.Container, objID: number, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     turtle.elements.set(objID, obj);
     this.baseContainer.addChild(obj);
@@ -517,7 +436,7 @@ export class TurtlePixiHandler {
     return objID;
   }
 
-  addTurtle(obj: PIXI.DisplayObject, TurtleID: number) {
+  addTurtle(obj: PIXI.Container, TurtleID: number) {
     if (this.autoRepaint) {
       this.turtleContainer.addChild(obj);
     }
@@ -569,8 +488,54 @@ export class TurtlePixiHandler {
   }
 
   setPixiSize(width: number, height: number) {
-    this.pixiApp.view.width = width;
-    this.pixiApp.view.height = height;
+    this.pixiApp.canvas.width = width;
+    this.pixiApp.canvas.height = height;
+  }
+
+  setupWindow(payload: {
+    width: { type: "pixel" | "fraction"; value: number } | null;
+    height: { type: "pixel" | "fraction"; value: number } | null;
+  }) {
+    const screenW = window.innerWidth;
+    const screenH = window.innerHeight;
+
+    let newWidth = this.pixiApp.canvas.width;
+    let newHeight = this.pixiApp.canvas.height;
+
+    if (payload.width) {
+      newWidth =
+        payload.width.type === "fraction"
+          ? Math.round(screenW * payload.width.value)
+          : payload.width.value;
+    }
+
+    if (payload.height) {
+      newHeight =
+        payload.height.type === "fraction"
+          ? Math.round(screenH * payload.height.value)
+          : payload.height.value;
+    }
+
+    this.setScreensize([newWidth, newHeight]);
+  }
+
+  setScreensize([Width, Height]: [number, number]) {
+    if (!Width) Width = 0;
+    if (!Height) Height = 0;
+
+    const newWidth = Width;
+    const newHeight = Height;
+
+    this.setCanvasSize(newWidth, newHeight);
+    this.setFixedSizeCanvas(true);
+
+    this.panOffsetX = newWidth / 2;
+    this.panOffsetY = newHeight / 2;
+    this.baseContainer.position.set(this.panOffsetX, this.panOffsetY);
+    this.turtleContainer.position.set(this.panOffsetX, this.panOffsetY);
+    this.repaintContainer.position.set(this.panOffsetX, this.panOffsetY);
+
+    this.render();
   }
 
   setBaseContainerVisible(visibility: boolean) {
@@ -578,15 +543,20 @@ export class TurtlePixiHandler {
   }
 
   getWindowDims() {
-    return [this.pixiApp.view.width, this.pixiApp.view.height];
+    return [this.pixiApp.canvas.width, this.pixiApp.canvas.height];
   }
 
   // -- Turtle Specific Functions --
 
   /** draws a colored screen, used for testing only */
-  async screenColor(color: number) {
+  async setScreenColor(color?: number) {
     (this.pixiApp.renderer as any).background.color = color;
   }
+
+  async getScreenColor() {
+    return (this.pixiApp.renderer as any).background.color;
+  }
+
   /** removes all Objects */
   clearScreen() {
     this.baseContainer.removeChildren();
@@ -620,11 +590,10 @@ export class TurtlePixiHandler {
 
   async screenshot(fileType: String): Promise<Blob> {
     // Extract the image from PixiJS stage
-    this.uiContainer.visible = false;
-    let image = await this.pixiApp.renderer.extract.image(
-      this.pixiApp.stage,
-      "image/" + fileType,
-    );
+    let image = await this.pixiApp.renderer.extract.image({
+      target: this.pixiApp.stage,
+      format: ("image/" + fileType) as any,
+    });
     const border = 20;
     const backgroundColor = new PIXI.Color(
       this.pixiApp.renderer.background.color,
@@ -632,22 +601,21 @@ export class TurtlePixiHandler {
     //draw a background for jpeg (jpeg draws transparent areas as black)
     if (fileType == "jpeg") {
       const graphics = new PIXI.Graphics();
-      graphics.lineStyle(0, backgroundColor);
-      graphics.beginFill(backgroundColor);
-      graphics.drawRect(
+      graphics.rect(
         -border / 2 - image.width,
         -border / 2 - image.height,
         (border / 2 + image.width) * 2,
         (border / 2 + image.height) * 2,
       );
+      graphics.fill(backgroundColor);
+      graphics.stroke({ width: 0, color: backgroundColor });
       this.baseContainer.addChildAt(graphics, 0);
-      image = await this.pixiApp.renderer.extract.image(
-        this.pixiApp.stage,
-        "image/" + fileType,
-      );
+      image = await this.pixiApp.renderer.extract.image({
+        target: this.pixiApp.stage,
+        format: ("image/" + fileType) as any,
+      });
       this.baseContainer.removeChild(graphics);
     }
-    this.uiContainer.visible = true;
     // Ensure the image is fully loaded
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve();
@@ -671,16 +639,19 @@ export class TurtlePixiHandler {
     const offsetY = border / 2;
 
     // Draw image
-    ctx!.drawImage(image, offsetX, offsetY);
-    this.updateButtons();
+
+    ctx!.drawImage(image as CanvasImageSource, offsetX, offsetY);
     return new Promise((resolve, reject) => {
-      canvas.toBlob((blob) => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject(new Error("Failed to create Blob from canvas"));
-        }
-      }, "image/" + fileType);
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error("Failed to create Blob from canvas"));
+          }
+        },
+        ("image/" + fileType) as any,
+      );
     });
   }
 
@@ -690,48 +661,58 @@ export class TurtlePixiHandler {
     this.clearScreen();
     this.tracer([1, 0]);
     this.pixiApp.ticker.maxFPS = 60;
-    this.screenColor(0xffffff);
+    this.setScreenColor(0xffffff);
     dispatchResize();
     this.resetCanvas();
     this.resetEvents();
   }
 
   addStatusBar(height: number) {
-    const textSprite = new PIXI.Text(``, {
-      fill: "#000000",
-      fontSize: 14,
-      fontFamily: "monospace",
+    const textSprite = new PIXI.BitmapText({
+      text: "",
+      style: {
+        fill: "black",
+        fontSize: 14,
+        fontFamily: "monospace",
+      },
     });
     const textBG = new PIXI.Sprite(PIXI.Texture.WHITE);
-    textBG.width = this.pixiApp.renderer.width;
+    textBG.width = this.pixiApp.screen.width;
     textBG.height = height;
-    textSprite.x = 10;
-    textSprite.y = this.pixiApp.renderer.height - height / 2;
+    textSprite.position.set(10, this.pixiApp.screen.height - height / 2);
     textSprite.anchor.set(0, 0.5);
     textSprite.resolution = 2;
     textBG.x = 0;
-    textBG.y = this.pixiApp.renderer.height;
+    textBG.y = this.pixiApp.screen.height;
     textBG.anchor.set(0, 1);
-    textBG.filters = [new OutlineFilter(1, new PIXI.Color("black").toNumber())];
-    this.fixedContainer.addChild(textBG as PIXI.DisplayObject);
-    this.fixedContainer.addChild(textSprite as PIXI.DisplayObject);
+    textBG.filters = [
+      new OutlineFilter({
+        thickness: 1,
+        color: new PIXI.Color("#000000").toNumber(),
+      }),
+    ];
+    this.fixedContainer.addChild(textBG);
+    this.fixedContainer.addChild(textSprite);
     this.statusText = textSprite;
     this.statusBG = textBG;
+    this.render();
   }
 
   setStatusText(text: string) {
     if (this.statusText) {
       this.statusText.text = text;
     }
+    this.render();
   }
 
   setTickerSpeed(speed: number) {
     if (this.autoRepaint) {
       this.pixiApp.ticker.speed = speed;
+      return speed;
     } else {
       this.pixiApp.ticker.speed = 100;
+      return 100;
     }
-    return this.pixiApp.ticker.speed;
   }
 
   async update() {
@@ -741,7 +722,7 @@ export class TurtlePixiHandler {
           this.turtleContainer.removeChild(turtle.repaintShape);
         }
         if (
-          turtle.shapeName in turtle.shapelist &&
+          turtle.shapeName in turtle.shapeList &&
           turtle.shape instanceof PIXI.Graphics
         ) {
           turtle.repaintShape = turtle.shape.clone();
@@ -758,17 +739,31 @@ export class TurtlePixiHandler {
         this.repaintContainer.addChild(this.baseContainer.children[0]);
       }
     }
+    this.render();
   }
 
-  tracer([n, delay]: [number, number]) {
-    this.autoRepaint = n > 0;
-    if (delay > 0) {
-      this.pixiApp.ticker.minFPS = 1000 / delay;
-      this.pixiApp.ticker.maxFPS = 1000 / delay;
+  getDelay() {
+    return this.durationTime;
+  }
+
+  setDelay(duration: number) {
+    if (duration >= 1) {
+      this.pixiApp.ticker.minFPS = 1000 / duration;
+      this.pixiApp.ticker.maxFPS = 1000 / duration;
+      this.durationTime = duration;
+    } else if (duration >= 0) {
+      this.pixiApp.ticker.minFPS = 1000;
+      this.pixiApp.ticker.maxFPS = 1000;
+      this.durationTime = 0;
     } else {
       this.pixiApp.ticker.maxFPS = 60;
-      this.pixiApp.ticker.maxFPS = 25;
+      this.pixiApp.ticker.minFPS = 25;
     }
+  }
+
+  tracer([n, duration]: [number, number]) {
+    this.autoRepaint = n > 0;
+    this.setDelay(duration);
     if (this.autoRepaint) {
       this.baseContainer.visible = true;
       this.turtleContainer.removeChildren();
@@ -788,11 +783,11 @@ export class TurtlePixiHandler {
   makeTurtle(turtleID: number) {
     // create new Sprite
     const graphics = new PIXI.Graphics();
-    graphics.beginFill(0x000000);
+
     let points = [-9, -5, -7, 0, -9, 5, 0, 0];
-    graphics.lineStyle(1, 0xff0000);
-    graphics.drawPolygon(points);
-    graphics.endFill();
+    graphics.poly(points);
+    graphics.fill(0x000000);
+    graphics.stroke({ width: 1, color: 0xff0000 });
 
     let rotation = 0;
     if (this.turtleMode === "logo") {
@@ -806,7 +801,7 @@ export class TurtlePixiHandler {
       new TurtleState(rotation, graphics as PIXI.Graphics, turtleID),
     );
 
-    this.addTurtle(graphics as PIXI.DisplayObject, turtleID);
+    this.addTurtle(graphics as Container, turtleID);
   }
 
   async setMode(mode: string) {
@@ -816,27 +811,27 @@ export class TurtlePixiHandler {
   async getMode() {
     return this.turtleMode;
   }
-  async setx(x: number, turtleID: number) {
+  async setX(x: number, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
-    await this.setposition([x, turtle.y], turtleID);
+    await this.setPosition([x, turtle.y], turtleID);
   }
-  xcor(turtleID: number) {
+  getX(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     return turtle.x;
   }
-  async sety(y: number, turtleID: number) {
+  async setY(y: number, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
-    await this.setposition([turtle.x, y], turtleID);
+    await this.setPosition([turtle.x, y], turtleID);
   }
-  ycor(turtleID: number) {
+  getY(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     return turtle.y;
   }
-  async setposition(position: Array<number>, turtleID: number) {
+  async setPosition(position: Array<number>, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     let destX = position[0];
     let destY = position[1];
-    if (this.filling(turtleID)) {
+    if (this.getFilling(turtleID)) {
       turtle.fillHistory.push({
         name: "setPosition",
         params: [destX, destY],
@@ -859,13 +854,9 @@ export class TurtlePixiHandler {
 
         let speed = this.setTickerSpeed(turtle.speed);
 
-        const moveCallback = (delta: number) => {
+        const moveCallback = (ticker: PIXI.Ticker) => {
+          const delta = ticker.deltaTime;
           graphics.clear();
-          graphics.lineStyle({
-            width: turtle.penWidth,
-            color: turtle.pencolor,
-            cap: this.lineCap[this.turtleMode],
-          });
           graphics.moveTo(startX, startY);
           if (
             Math.abs(turtle.y - destY) > delta ||
@@ -885,34 +876,46 @@ export class TurtlePixiHandler {
             this.pixiApp.ticker.remove(moveCallback);
             resolve(undefined);
           }
+          graphics.stroke({
+            width: turtle.penWidth,
+            color: turtle.penColor,
+            cap: this.lineCap[this.turtleMode],
+          });
         };
-        graphics.lineStyle({
-          width: turtle.penWidth,
-          color: turtle.pencolor,
-          cap: this.lineCap[this.turtleMode],
-        });
+
         graphics.moveTo(startX, startY);
         if (speed == 100) {
           turtle.x = destX;
           turtle.y = destY;
           if (turtle.penDown) {
             graphics.lineTo(destX, destY);
-            this.addObject(graphics as PIXI.DisplayObject, objID, turtleID);
+            graphics.stroke({
+              width: turtle.penWidth,
+              color: turtle.penColor,
+              cap: this.lineCap[this.turtleMode],
+            });
+            this.addObject(graphics, objID, turtleID);
           }
           resolve(undefined);
         } else {
-          this.addObject(graphics as PIXI.DisplayObject, objID, turtleID);
+          this.addObject(graphics, objID, turtleID);
           this.pixiApp.ticker.add(moveCallback);
         }
       }
     });
   }
+
+  getPosition(turtleID: number) {
+    let turtle = this.turtles.get(turtleID)!;
+    return [turtle.x, turtle.y];
+  }
+
   async teleport(position: [number, number, boolean], turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     const destX = position[0];
     const destY = position[1];
     const fill_gap = position[2];
-    if (this.filling(turtleID)) {
+    if (this.getFilling(turtleID)) {
       if (fill_gap) {
         turtle.fillHistory.push({
           name: "setPosition",
@@ -921,22 +924,18 @@ export class TurtlePixiHandler {
         turtle.x = destX;
         turtle.y = destY;
       } else {
-        this.end_fill(turtleID);
+        this.endFill(turtleID);
         turtle.x = destX;
         turtle.y = destY;
-        this.begin_fill(turtleID);
+        this.beginFill(turtleID);
       }
     } else {
       turtle.x = destX;
       turtle.y = destY;
     }
   }
-  position(turtleID: number) {
-    let turtle = this.turtles.get(turtleID)!;
-    return [turtle.x, turtle.y];
-  }
 
-  towards(position: Array<number>, turtleID: number) {
+  getTowards(position: Array<number>, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     let startX = turtle.x;
     let startY = turtle.y;
@@ -953,7 +952,7 @@ export class TurtlePixiHandler {
     return angle;
   }
 
-  distance(position: Array<number>, turtleID: number) {
+  getDistance(position: Array<number>, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     let startX = turtle.x;
     let startY = turtle.y;
@@ -980,7 +979,7 @@ export class TurtlePixiHandler {
 
       let destX = turtle.x + dx * steps;
       let destY = turtle.y + dy * steps;
-      await this.setposition([destX, destY], turtleID);
+      await this.setPosition([destX, destY], turtleID);
     }
   }
 
@@ -1040,7 +1039,7 @@ export class TurtlePixiHandler {
           let DestY = centerY - Math.cos(endRotation) * radius * flipIfLeft;
 
           //fillHistory
-          if (this.filling(turtleID)) {
+          if (this.getFilling(turtleID)) {
             turtle.fillHistory.push({
               name: "arc",
               params: [
@@ -1058,13 +1057,9 @@ export class TurtlePixiHandler {
           let deltaSum = 0;
 
           //Animation of the turtle if speed is below 100
-          const moveCallback = (delta: number) => {
+          const moveCallback = (ticker: PIXI.Ticker) => {
+            const delta = ticker.deltaTime;
             graphics.clear();
-            graphics.lineStyle({
-              width: turtle.penWidth,
-              color: turtle.pencolor,
-              cap: this.lineCap[this.turtleMode],
-            });
             graphics.moveTo(startX, startY); // graphics.moveTo(startX,startY)
             deltaSum += delta * flipIfBackwards;
             let currentRotation =
@@ -1085,6 +1080,7 @@ export class TurtlePixiHandler {
                   currentRotation - (Math.PI / 2) * flipIfLeft,
                   flipIfLeft * flipIfBackwards < 0,
                 );
+                graphics.stroke();
               }
               // Update turtle position
               turtle.rotation = currentRotation;
@@ -1108,10 +1104,15 @@ export class TurtlePixiHandler {
               this.pixiApp.ticker.remove(moveCallback);
               resolve(undefined);
             }
+            graphics.stroke({
+              width: turtle.penWidth,
+              color: turtle.penColor,
+              cap: this.lineCap[this.turtleMode],
+            });
           };
-          graphics.lineStyle({
+          graphics.stroke({
             width: turtle.penWidth,
-            color: turtle.pencolor,
+            color: turtle.penColor,
             cap: this.lineCap[this.turtleMode],
           });
           if (speed == 100) {
@@ -1120,11 +1121,6 @@ export class TurtlePixiHandler {
             turtle.rotation = endRotation;
             if (turtle.penDown) {
               graphics.clear();
-              graphics.lineStyle({
-                width: turtle.penWidth,
-                color: turtle.pencolor,
-                cap: this.lineCap[this.turtleMode],
-              });
               graphics.arc(
                 centerX,
                 centerY,
@@ -1133,11 +1129,16 @@ export class TurtlePixiHandler {
                 endRotation - (Math.PI / 2) * flipIfLeft,
                 flipIfLeft * flipIfBackwards < 0,
               );
-              this.addObject(graphics as PIXI.DisplayObject, objID, turtleID);
+              graphics.stroke({
+                width: turtle.penWidth,
+                color: turtle.penColor,
+                cap: this.lineCap[this.turtleMode],
+              });
+              this.addObject(graphics as Container, objID, turtleID);
             }
             resolve(undefined);
           } else {
-            this.addObject(graphics as PIXI.DisplayObject, objID, turtleID);
+            this.addObject(graphics as Container, objID, turtleID);
             this.pixiApp.ticker.add(moveCallback);
           }
         }
@@ -1148,7 +1149,7 @@ export class TurtlePixiHandler {
   async dot(diameter: number, turtleID: number) {
     return new Promise((resolve, reject) => {
       let turtle = this.turtles.get(turtleID)!;
-      if (diameter == -1) {
+      if (diameter < 0) {
         let a = turtle.penWidth + 4;
         let b = turtle.penWidth * 2;
         diameter = Math.max(a, b);
@@ -1159,16 +1160,15 @@ export class TurtlePixiHandler {
       if (turtle.shape === undefined) {
         reject(undefined);
       } else {
-        graphics.beginFill(turtle.pencolor);
-        graphics.drawCircle(turtle.x, turtle.y, diameter / 2);
-        graphics.endFill();
-        this.addObject(graphics as PIXI.DisplayObject, objID, turtleID);
+        graphics.circle(turtle.x, turtle.y, diameter / 2);
+        graphics.fill(turtle.penColor);
+        this.addObject(graphics as Container, objID, turtleID);
         resolve(undefined);
       }
     });
   }
 
-  async setheading(rad: number, turtleID: number) {
+  async setHeading(rad: number, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     let startAngle = turtle.rotation;
     let endAngle = -rad;
@@ -1198,7 +1198,7 @@ export class TurtlePixiHandler {
     }
   }
 
-  heading(turtleID: number) {
+  getHeading(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     let heading = turtle.rotation % (Math.PI * 2);
     if (this.turtleMode == "logo") {
@@ -1224,7 +1224,8 @@ export class TurtlePixiHandler {
         let rotationDest = turtle.rotation + rad;
         rad = Math.abs(rad);
 
-        const turnCallback = (delta: number) => {
+        const turnCallback = (ticker: PIXI.Ticker) => {
+          const delta = ticker.deltaTime;
           let radDelta = (delta / 180) * Math.PI;
           if (Math.abs(rad) <= radDelta || speed == 100) {
             turtle.rotation = rotationDest;
@@ -1247,67 +1248,80 @@ export class TurtlePixiHandler {
       }
     });
   }
-  /** transforms number t in interval [a,b] to [c,d] */
-  transform(a: number, b: number, c: number, d: number, t: number) {
-    return (t - a) / ((b - a) / (d - c)) + c;
+  /** changes speed at which turtle moves*/
+  setSpeed(speed: number, turtleID: number) {
+    if (speed <= 0) {
+      speed = 100;
+    }
+    let turtle = this.turtles.get(turtleID)!;
+    turtle.speed = speed;
   }
 
-  /** changes speed at which turtle moves, is broken */
-  speed(speed: number, turtleID: number) {
+  getSpeed(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
-    if (speed <= 0) {
-      turtle.speed = 100;
-    } else {
-      // transforming interval [1,100] to [1,15] where [1,50] is projected to [1,5] and [51,100] to [6,15]
-      // turtle.speed = this.transform(1, 1000, 1, 15, speed);
-      if (speed < 1 || speed > 100) {
-      } else if (speed <= 50) {
-        turtle.speed = this.transform(1, 50, 1, 5, speed);
-      } else {
-        turtle.speed = this.transform(51, 100, 6, 15, speed);
-      }
-      turtle.speed = speed;
+    if (turtle.speed == 100) {
+      return 0;
     }
+    return turtle.speed;
   }
 
   /** pull the pen up if 0 or down if 1 - no drawing when moving if pen is up */
-  pen(down: boolean, turtleID: number) {
+  setPen(down: boolean, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     turtle.penDown = down;
   }
-  isdown(turtleID: number) {
+  isDown(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     return turtle.penDown;
   }
 
-  getcolor(color: string, turtleID: number) {
+  getColor(color: string, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     if (color === "pen") {
-      return turtle.pencolor;
+      return turtle.penColor;
     } else if (color === "fill") {
-      return turtle.fillcolor;
+      return turtle.fillColor;
     }
   }
 
   /** change the color of the lines drawn */
-  pencolor(color: Array<Number>, turtleID: number) {
+  setPenColor(color: Array<Number>, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     try {
-      turtle.pencolor = color;
-      this.shape(turtle.shapeName, turtleID);
+      turtle.penColor = color;
+      this.setShape(turtle.shapeName, turtleID);
     } catch {}
   }
 
-  fillcolor(color: Array<Number>, turtleID: number) {
+  getPenColor(turtleID: number) {
+    let turtle = this.turtles.get(turtleID)!;
+    return turtle.penColor;
+  }
+
+  setFillColor(color: Array<Number>, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     try {
-      turtle.fillcolor = color;
-      this.shape(turtle.shapeName, turtleID);
+      turtle.fillColor = color;
+      this.setShape(turtle.shapeName, turtleID);
     } catch {}
   }
-  pensize(width: number, turtleID: number) {
+
+  getFillColor(turtleID: number) {
+    let turtle = this.turtles.get(turtleID)!;
+    return turtle.fillColor;
+  }
+
+  setPenSize(width: number, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     turtle.penWidth = width;
+  }
+
+  getPenSize(turtleID: number) {
+    let turtle = this.turtles.get(turtleID)!;
+    if (turtle.penWidth == 0) {
+      return 1;
+    }
+    return turtle.penWidth;
   }
 
   /** makes the turtle invisible and sets speed to -1 */
@@ -1315,35 +1329,35 @@ export class TurtlePixiHandler {
     let turtle = this.turtles.get(turtleID)!;
     turtle!.shape.visible = !invisible;
   }
-  isvisible(turtleID: number) {
+  isVisible(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     return turtle.shape.visible;
   }
 
-  shape(shape: string, turtleID: number) {
+  async setShape(shape: string, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     let newShape;
     turtle.shapeName = shape;
     if (shape in turtle.svgList) {
+      await Assets.load(turtle.svgList[shape]);
       const texture = PIXI.Texture.from(turtle.svgList[shape]);
       const sprite = new PIXI.Sprite(texture);
       sprite.anchor.set(0.5);
-      sprite.transform.scale.set(0.2);
+      sprite.scale.set(0.2);
       newShape = sprite;
     } else {
       const graphics = new PIXI.Graphics();
-      graphics.beginFill(turtle.fillcolor);
-      graphics.lineStyle(1, turtle.pencolor);
+      graphics.stroke({ width: 1, color: turtle.penColor });
       let points: Array<number> = [];
 
       if (shape === "circle") {
-        graphics.drawCircle(0, 0, 10);
+        graphics.circle(0, 0, 10);
       } else {
-        points = turtle.shapelist[turtle.shapeName];
-        graphics.drawPolygon(points);
+        points = turtle.shapeList[turtle.shapeName];
+        graphics.poly(points);
       }
-      graphics.endFill();
       newShape = graphics;
+      graphics.fill(turtle.fillColor);
     }
 
     let parentContainer = turtle.shape.parent;
@@ -1351,7 +1365,7 @@ export class TurtlePixiHandler {
     let y = turtle.y;
     let rotation = turtle.rotation;
     let isVisible = turtle.shape.visible;
-    if (this.autoRepaint) {
+    if (this.autoRepaint && parentContainer) {
       const index = parentContainer.getChildIndex(turtle.shape);
       parentContainer.removeChildAt(index);
       turtle.shape = newShape;
@@ -1365,14 +1379,14 @@ export class TurtlePixiHandler {
     turtle.shape.visible = isVisible;
   }
 
-  getshape(turtleID: number) {
+  getShape(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     return turtle.shapeName;
   }
 
-  isshape(shape: string, turtleID: number) {
+  isShape(shape: string, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
-    if (turtle.shapelist.hasOwnProperty(shape)) {
+    if (turtle.shapeList.hasOwnProperty(shape)) {
       return true;
     }
     if (turtle.svgList.hasOwnProperty(shape)) {
@@ -1381,9 +1395,9 @@ export class TurtlePixiHandler {
     return false;
   }
 
-  get_shapepoly(turtleID: number) {
+  getShapePoly(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
-    return turtle.shapelist[turtle.shapeName];
+    return turtle.shapeList[turtle.shapeName];
   }
 
   /**
@@ -1394,18 +1408,16 @@ export class TurtlePixiHandler {
     let turtle = this.turtles.get(turtleID)!;
     return new Promise((resolve, reject) => {
       const graphics = new PIXI.Graphics();
-      graphics.beginFill(turtle.fillcolor);
-      graphics.lineStyle(1, turtle.pencolor);
       let points: Array<number> = [];
       if (turtle.shapeName === "circle") {
-        graphics.drawCircle(0, 0, 10);
+        graphics.circle(0, 0, 10);
       } else {
-        points = turtle.shapelist[turtle.shapeName];
-        graphics.drawPolygon(points);
+        points = turtle.shapeList[turtle.shapeName];
+        graphics.poly(points);
       }
-      graphics.endFill();
       const stamp = graphics;
       let nextNumber = 5;
+      graphics.fill(turtle.fillColor);
       while (turtle.stamps.includes(nextNumber)) {
         nextNumber++;
       }
@@ -1418,12 +1430,14 @@ export class TurtlePixiHandler {
       //position
       stamp.x = turtle.x;
       stamp.y = turtle.y;
-      this.addObject(stamp as PIXI.DisplayObject, objID, turtleID);
+      this.addObject(stamp as Container, objID, turtleID);
       resolve(objID);
+      graphics.stroke({ width: 1, color: turtle.penColor });
+      this.render();
     });
   }
   /**clear a stamp by giving the stamp objID*/
-  clearstamp(objID: number, turtleID: number) {
+  clearStamp(objID: number, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     this.removeObject(objID, turtleID);
     const index = turtle.stamps.indexOf(objID);
@@ -1437,13 +1451,14 @@ export class TurtlePixiHandler {
    * with a negative paramter it deletes the last stamps
    * @param id is a number
    */
-  clearstamps(objID: number, turtleID: number) {
+  clearStamps(objID: number, turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
-    if (!objID) {
-      for (let i = 0; i < turtle.stamps.length; i++) {
-        this.removeObject(turtle.stamps[i], turtleID);
-      }
-      turtle.stamps.length = 0;
+    if (objID < 0) {
+      const lastEl = turtle.stamps.slice(objID);
+      lastEl.forEach((el) => {
+        this.removeObject(el, turtleID);
+      });
+      turtle.stamps.splice(objID);
     } else if (objID > 0) {
       const firstEl = turtle.stamps.slice(0, objID);
       firstEl.forEach((el) => {
@@ -1451,18 +1466,18 @@ export class TurtlePixiHandler {
       });
       turtle.stamps.splice(0, objID);
     } else {
-      const lastEl = turtle.stamps.slice(objID);
-      lastEl.forEach((el) => {
+      const allEl = turtle.stamps.slice();
+      allEl.forEach((el) => {
         this.removeObject(el, turtleID);
       });
       turtle.stamps.splice(objID);
     }
   }
-  filling(turtleID: number) {
+  getFilling(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     return turtle.fill;
   }
-  begin_fill(turtleID: number) {
+  beginFill(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     if (turtle.fill) {
       turtle.fillHistory = [];
@@ -1473,18 +1488,17 @@ export class TurtlePixiHandler {
       params: [turtle.x, turtle.y],
     });
   }
-  end_fill(turtleID: number) {
+  endFill(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     const tess = new TessGraphics();
     this.pixiApp.renderer.render(tess);
     const objID = this.findObjID(turtle);
-    if (this.filling(turtleID)) {
-      tess.lineStyle(1, turtle.fillcolor);
-      tess.beginFill(turtle.fillcolor);
+    if (this.getFilling(turtleID)) {
       tess.moveTo(
         Math.round(turtle.fillHistory[0].params[0] * 100) / 100,
         Math.round(turtle.fillHistory[0].params[1] * 100) / 100,
       );
+
       turtle.fillHistory.forEach((e) => {
         if (e.name === "setPosition" || e.name === "moveTurtle") {
           tess.lineTo(
@@ -1507,9 +1521,10 @@ export class TurtlePixiHandler {
           );
         }
       });
-      tess.endFill();
-
-      this.addObject(tess as PIXI.DisplayObject, objID, turtleID);
+      tess
+        .stroke({ width: 1, color: turtle.fillColor })
+        .fill({ color: turtle.fillColor });
+      this.addObject(tess as Container, objID, turtleID);
       turtle.fill = false;
       turtle.fillHistory = [];
     }
@@ -1520,65 +1535,57 @@ export class TurtlePixiHandler {
     turtleID: number,
   ) {
     let turtle = this.turtles.get(turtleID)!;
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    context!.font = text[3][2] + " " + text[3][1] + "px " + text[3][0];
-    const metrics = context!.measureText(text[0]);
-    let textWidth = turtle.x;
-    let textHeight = -metrics.fontBoundingBoxAscent + turtle.y;
-    if ("left" === text[2]) {
-      textWidth = turtle.x;
-    } else if ("center" === text[2]) {
-      textWidth = turtle.x - metrics.width / 2;
-    } else if ("right" === text[2]) {
-      textWidth = turtle.x - metrics.width;
-    }
-    await this.writeHelper(text, [textWidth, textHeight], turtle);
-    if (text[1]) {
-      await this.setx(textWidth + metrics.width, turtleID);
-    }
-  }
-  writeHelper(
-    text: [string, boolean, string, [string, number, string]],
-    endText: [number, number],
-    turtle: TurtleState,
-  ) {
-    return new Promise((resolve, reject) => {
-      const objID = this.findObjID(turtle);
-      const newText = new PIXI.Text(text[0], {
+
+    // This is needed for vue according to https://github.com/pixijs/pixijs/discussions/10444
+    // otherwise pixi text will lead to render errors
+    const fill = new PIXI.FillGradient(0, 0, 1, 1);
+    fill.addColorStop(0, new PIXI.Color(turtle.penColor));
+    fill.addColorStop(1, new PIXI.Color(turtle.penColor));
+
+    const objID = this.findObjID(turtle);
+    const newText = new PIXI.Text({
+      text: text[0],
+      style: {
         fontFamily: text[3][0],
         fontSize: text[3][1],
         fontWeight: text[3][2] as PIXI.TextStyleFontWeight,
-        fill: new PIXI.Color(turtle.pencolor) as any,
-      });
-      if (turtle.shape === undefined) {
-        reject(undefined);
-      } else {
-        newText.x = endText[0];
-        newText.y = endText[1];
-      }
-      this.addObject(newText as PIXI.DisplayObject, objID, turtle.id);
-      resolve(undefined);
+        fill,
+      },
     });
+    // alpha has to be set separately
+    newText.alpha = new PIXI.Color(turtle.penColor).alpha;
+    newText.anchor.set(0, 1);
+    newText.resolution = 2;
+
+    let textX = turtle.x;
+    let textY = turtle.y;
+
+    if ("center" === text[2]) {
+      textX = turtle.x - newText.width / 2;
+    } else if ("right" === text[2]) {
+      textX = turtle.x - newText.width;
+    }
+    newText.position.set(textX, textY);
+    this.addObject(newText, objID, turtle.id);
+    this.render();
+
+    if (text[1]) {
+      await this.setX(textX + newText.width, turtleID);
+    }
   }
 
-  getPixelColor(turtleID: number) {
+  async getPixelColor(turtleID: number) {
     let turtle = this.turtles.get(turtleID)!;
     this.pixiApp.ticker.update();
-    let container = this.autoRepaint
-      ? (this.baseContainer as PIXI.DisplayObject)
-      : (this.repaintContainer as PIXI.DisplayObject);
-    const pixelColor = new PIXI.Color(
-      this.pixiApp.renderer.extract.pixels(
-        container,
-        new PIXI.Rectangle(
-          turtle.x + this.panOffsetX - 1,
-          turtle.y + this.panOffsetY - 1,
-          1,
-          1,
-        ),
-      ),
-    ).toArray();
+    let container: Container = this.autoRepaint
+      ? this.baseContainer
+      : this.repaintContainer;
+    const rect = new Rectangle(turtle.x - 1, turtle.y - 1, 1, 1);
+    const { pixels } = this.pixiApp.renderer.extract.pixels({
+      target: container,
+      frame: rect,
+    });
+    const pixelColor = pixels;
     if (pixelColor[3] < 255) {
       let bgcolor = new PIXI.Color(
         this.pixiApp.renderer.background.color,
@@ -1627,6 +1634,7 @@ export class TurtlePixiHandler {
     }
     let tmp = this.events;
     this.events = [];
+    console.log(tmp);
     return tmp;
   }
 
@@ -1634,17 +1642,16 @@ export class TurtlePixiHandler {
    * Temporary Function to render Matplotlib Graphs on canvas. Should be moved in the future
    * @param text base64 encoded image
    */
-  renderImage(text: string) {
+  async renderImage(text: string) {
     this.initCanvas();
-    const img = new Image();
-    img.src = "data:image/png;base64," + text;
-    const base = new PIXI.BaseTexture(img);
-    const texture = new PIXI.Texture(base);
-    const sprite = PIXI.Sprite.from(texture);
+    const base64 = "data:image/png;base64," + text;
+    await Assets.load(base64);
+    const texture = Texture.from(base64);
+    const sprite = new Sprite(texture);
 
     //position
     sprite.anchor.set(0.5);
-    this.baseContainer.addChild(sprite as PIXI.DisplayObject);
+    this.baseContainer.addChild(sprite as Container);
   }
 
   cleanUp() {
@@ -1653,7 +1660,6 @@ export class TurtlePixiHandler {
     this.pixiApp.destroy(true, {
       children: true,
       texture: true,
-      baseTexture: true,
     });
     this.pixiApp = null!;
   }

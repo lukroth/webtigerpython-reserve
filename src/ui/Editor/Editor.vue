@@ -43,6 +43,7 @@
 import { appStateStore } from "@/appStateStore";
 import { abortSpeech, speakCode } from "@/sound/textToSpeech";
 import { postToParent } from "@/utils";
+import { pythonLanguage } from "@codemirror/lang-python";
 import { Compartment, Prec } from "@codemirror/state";
 import { storeToRefs } from "pinia";
 import { defineComponent, watchEffect } from "vue";
@@ -66,8 +67,10 @@ export default defineComponent({
   },
   setup() {
     let debugExt = new Compartment();
+    const { voiceMode, voiceRate, vanillaPython } =
+      storeToRefs(appStateStore());
     let extensions = [
-      tigerPythonLanguage,
+      vanillaPython.value ? pythonLanguage : tigerPythonLanguage,
       toolTipStore().errorExtension(),
       syntaxHighlightExtension,
       dropCursor(),
@@ -95,9 +98,6 @@ export default defineComponent({
 
     const handleReady = codeStore().handleReady;
     const getCurrentLineNumber = codeStore().getCurrentLineNumber;
-
-    const { voiceMode, voiceRate, vanillaPython } =
-      storeToRefs(appStateStore());
 
     function handleChange() {
       postToParent("files_changed", ["main.py"]);

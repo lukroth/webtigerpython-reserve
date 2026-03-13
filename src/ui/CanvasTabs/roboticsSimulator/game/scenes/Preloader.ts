@@ -1,9 +1,25 @@
 import { Scene } from "phaser";
 
 //import assests
+import blueled from "/assets/roboticsSimulator/blueLed.png";
+import calliBotBody from "/assets/roboticsSimulator/CalliBotBody.png";
+import glowlight from "/assets/roboticsSimulator/glowlightFixed.png";
+import greenToyBlock from "/assets/roboticsSimulator/greenToyBlock.png";
+import infraredSensor from "/assets/roboticsSimulator/infraredSensor.png";
+import ledBlue from "/assets/roboticsSimulator/ledBlue.png";
+import ledCyan from "/assets/roboticsSimulator/ledCyan.png";
+import ledGreen from "/assets/roboticsSimulator/ledGreen.png";
+import ledPurple from "/assets/roboticsSimulator/ledPurple.png";
+import ledRed from "/assets/roboticsSimulator/ledRed.png";
+import ledWhite from "/assets/roboticsSimulator/ledWhite.png";
+import ledYellow from "/assets/roboticsSimulator/ledYellow.png";
 import mbrobotBody from "/assets/roboticsSimulator/mbrobotBody.png";
 import mbrobotPlusBody from "/assets/roboticsSimulator/mbrobotPlusBody.png";
-import calliBotBody from "/assets/roboticsSimulator/CalliBotBody.png";
+import mbrobotPlusV3Body from "/assets/roboticsSimulator/mbrobotPlusV3Body.png";
+import startBox from "/assets/roboticsSimulator/StartBox.png";
+import toyBlock from "/assets/roboticsSimulator/toyBlock.png";
+import tsLeft from "/assets/roboticsSimulator/TSSensorLeft.png";
+import tsRight from "/assets/roboticsSimulator/TSSensorRight.png";
 import wheel0 from "/assets/roboticsSimulator/wheel0.png";
 import wheel1 from "/assets/roboticsSimulator/wheel1.png";
 import wheel2 from "/assets/roboticsSimulator/wheel2.png";
@@ -12,14 +28,6 @@ import wheelflipped0 from "/assets/roboticsSimulator/wheelflipped0.png";
 import wheelflipped1 from "/assets/roboticsSimulator/wheelflipped1.png";
 import wheelflipped2 from "/assets/roboticsSimulator/wheelflipped2.png";
 import wheelflipped3 from "/assets/roboticsSimulator/wheelflipped3.png";
-import infraredSensor from "/assets/roboticsSimulator/infraredSensor.png";
-import tsLeft from "/assets/roboticsSimulator/TSSensorLeft.png";
-import tsRight from "/assets/roboticsSimulator/TSSensorRight.png";
-import glowlight from "/assets/roboticsSimulator/glowlight.png";
-import blueled from "/assets/roboticsSimulator/blueLed.png";
-import toyBlock from "/assets/roboticsSimulator/toyBlock.png";
-import greenToyBlock from "/assets/roboticsSimulator/greenToyBlock.png";
-import startBox from "/assets/roboticsSimulator/StartBox.png";
 /**
  * scene that preloads and creates all needed assets for the robotics simulator
  */
@@ -58,6 +66,7 @@ export class Preloader extends Scene {
     //loading textures
     this.load.image("mbrobotBody", mbrobotBody);
     this.load.image("mbrobotPlusBody", mbrobotPlusBody);
+    this.load.image("mbrobotPlusV3Body", mbrobotPlusV3Body);
     this.load.image("calliBotBody", calliBotBody);
     this.load.image("wheel0", wheel0);
     this.load.image("wheel1", wheel1);
@@ -70,11 +79,18 @@ export class Preloader extends Scene {
     this.load.image("infraredSensor", infraredSensor);
     this.load.image("tsLeft", tsLeft);
     this.load.image("tsRight", tsRight);
-    this.load.image("glowlight", glowlight);
     this.load.image("blueled", blueled);
     this.load.image("toyBlock", toyBlock);
     this.load.image("greenToyBlock", greenToyBlock);
     this.load.image("startBox", startBox);
+    this.load.image("ledBlue", ledBlue);
+    this.load.image("ledRed", ledRed);
+    this.load.image("ledGreen", ledGreen);
+    this.load.image("ledYellow", ledYellow);
+    this.load.image("ledWhite", ledWhite);
+    this.load.image("ledPurple", ledPurple);
+    this.load.image("ledCyan", ledCyan);
+    this.load.image("glowlight", glowlight);
   }
 
   create() {

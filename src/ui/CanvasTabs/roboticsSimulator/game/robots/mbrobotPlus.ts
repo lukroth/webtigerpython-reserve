@@ -1,20 +1,33 @@
+import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
+import { InfraredSensor } from "./Parts/InfraredSensor";
+import { LedRed } from "./Parts/Led";
+import { UltrasonicSensor } from "./Parts/Ultrasonic";
+import { UnderGlowLED } from "./Parts/UnderGlowLED";
 import { Wheel } from "./Parts/Wheel";
 import { RobotInterface } from "./RobotInterface";
-import { UtrlasonicSensor } from "./Parts/Ultrasonic";
-import { InfraredSensor } from "./Parts/InfraredSensor";
-import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
-import { Led } from "./Parts/Led";
-import { UnderGlowLED } from "./Parts/UnderGlowLED";
 
-//offsets off different components
-const LEDofSet = { x: -20, y: -48 };
-const OutIRfOfSet = { x: -47, y: -1 };
-const InIRfOfSet = { x: -8, y: -30 };
-const MidIROfSet = { x: 0, y: -30 };
-const WheelXoffset = 13;
-const WheelYoffset = 27;
-const UnderGlowOffsetfront = { x: -35, y: -23 };
-const UnderGlowOffsetback = { x: -30, y: 27 };
+export type robotOffsets = {
+  LEDofSet: Phaser.Types.Math.Vector2Like;
+  OutIRfOfSet: Phaser.Types.Math.Vector2Like;
+  InIRfOfSet: Phaser.Types.Math.Vector2Like;
+  MidIROfSet: Phaser.Types.Math.Vector2Like;
+  WheelXoffset: number;
+  WheelYoffset: number;
+  UnderGlowOffsetfront: Phaser.Types.Math.Vector2Like;
+  UnderGlowOffsetback: Phaser.Types.Math.Vector2Like;
+};
+
+let mbrobotPlusV2Offsets = {
+  //offsets of different components
+  LEDofSet: { x: -20, y: -48 },
+  OutIRfOfSet: { x: -47, y: -1 },
+  InIRfOfSet: { x: -8, y: -30 },
+  MidIROfSet: { x: 0, y: -30 },
+  WheelXoffset: 13,
+  WheelYoffset: 27,
+  UnderGlowOffsetfront: { x: -35, y: -23 },
+  UnderGlowOffsetback: { x: -30, y: 27 },
+};
 
 /**
  * Maqueen Plus V2 robot
@@ -23,18 +36,20 @@ export class MbrobotPlus
   extends Phaser.Physics.Matter.Sprite
   implements RobotInterface
 {
+  offsets: robotOffsets;
+
   wheelLeft: Wheel;
   wheelRight: Wheel;
   wheelLeftVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
   wheelRightVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
-  ultrasonicSensor: UtrlasonicSensor;
+  ultrasonicSensor: UltrasonicSensor;
   infraredSensorLeft: InfraredSensor;
   infraredSensorRight: InfraredSensor;
   infraredSensorLeft2: InfraredSensor;
   infraredSensorRight2: InfraredSensor;
   infraredSensorMidlle: InfraredSensor;
-  glowlightLeft: Led;
-  glowlightRight: Led;
+  glowlightLeft: LedRed;
+  glowlightRight: LedRed;
   underGlowLED0: UnderGlowLED;
   underGlowLED1: UnderGlowLED;
   underGlowLED2: UnderGlowLED;
@@ -46,7 +61,14 @@ export class MbrobotPlus
    * @param y coordinate of scene
    * @param rotation rotation of robot
    */
-  constructor(scene: RoboticsSceneInterface, x = 0, y = 0, rotation: number) {
+  constructor(
+    scene: RoboticsSceneInterface,
+    x = 0,
+    y = 0,
+    rotation: number,
+    sprite = "mbrobotPlusBody",
+    robotOffsets: robotOffsets = mbrobotPlusV2Offsets,
+  ) {
     /**
      * Body representatio of Maqueen lite as polygone as a string
      *
@@ -71,24 +93,26 @@ export class MbrobotPlus
       scene.matter.world,
       x,
       y,
-      "mbrobotPlusBody",
+      sprite,
       undefined,
       mbrobotPlusPhysicsConfig,
     );
+    this.offsets = robotOffsets;
+
     scene.add.existing(this);
 
     //add wheels
     this.wheelLeft = new Wheel(
       scene,
-      -this.width / 2 + (WheelXoffset - 6),
-      WheelYoffset,
+      -this.width / 2 + (this.offsets.WheelXoffset - 6),
+      this.offsets.WheelYoffset,
       this,
       true,
     );
     this.wheelRight = new Wheel(
       scene,
-      this.width / 2 - (WheelXoffset - 6),
-      WheelYoffset,
+      this.width / 2 - (this.offsets.WheelXoffset - 6),
+      this.offsets.WheelYoffset,
       this,
       false,
     );
@@ -101,8 +125,8 @@ export class MbrobotPlus
       0.7,
       {
         pointA: {
-          x: -this.width / 2 + WheelXoffset,
-          y: WheelYoffset,
+          x: -this.width / 2 + this.offsets.WheelXoffset,
+          y: this.offsets.WheelYoffset,
         },
         pointB: { x: this.wheelLeft.width / 2 + 1, y: 0 },
         angularStiffness: 0.5,
@@ -115,8 +139,8 @@ export class MbrobotPlus
       0.7,
       {
         pointA: {
-          x: this.width / 2 - WheelXoffset,
-          y: WheelYoffset,
+          x: this.width / 2 - this.offsets.WheelXoffset,
+          y: this.offsets.WheelYoffset,
         },
         pointB: { x: -this.wheelRight.width / 2 - 1, y: 0 },
         angularStiffness: 0.5,
@@ -124,28 +148,32 @@ export class MbrobotPlus
     );
 
     //add ultrasonic senor
-    this.ultrasonicSensor = new UtrlasonicSensor(
+    this.ultrasonicSensor = new UltrasonicSensor(
       scene as RoboticsSceneInterface,
       this,
     );
 
     //add LED's
-    this.glowlightLeft = new Led(
+    this.glowlightLeft = new LedRed(
       this.scene as RoboticsSceneInterface,
       this,
-      LEDofSet,
+      this.offsets.LEDofSet,
     );
 
-    this.glowlightRight = new Led(this.scene as RoboticsSceneInterface, this, {
-      x: -LEDofSet.x,
-      y: LEDofSet.y,
-    });
+    this.glowlightRight = new LedRed(
+      this.scene as RoboticsSceneInterface,
+      this,
+      {
+        x: -this.offsets.LEDofSet.x,
+        y: this.offsets.LEDofSet.y,
+      },
+    );
 
     //add IR sensors
     this.infraredSensorLeft = new InfraredSensor(
       scene,
       this,
-      InIRfOfSet,
+      this.offsets.InIRfOfSet,
       undefined,
       undefined,
     );
@@ -153,7 +181,7 @@ export class MbrobotPlus
     this.infraredSensorRight = new InfraredSensor(
       scene,
       this,
-      { x: -InIRfOfSet.x, y: InIRfOfSet.y },
+      { x: -this.offsets.InIRfOfSet.x, y: this.offsets.InIRfOfSet.y },
       undefined,
       undefined,
     );
@@ -161,7 +189,7 @@ export class MbrobotPlus
     this.infraredSensorLeft2 = new InfraredSensor(
       scene,
       this,
-      OutIRfOfSet,
+      this.offsets.OutIRfOfSet,
       undefined,
       undefined,
     );
@@ -169,7 +197,7 @@ export class MbrobotPlus
     this.infraredSensorRight2 = new InfraredSensor(
       scene,
       this,
-      { x: -OutIRfOfSet.x, y: OutIRfOfSet.y },
+      { x: -this.offsets.OutIRfOfSet.x, y: this.offsets.OutIRfOfSet.y },
       undefined,
       undefined,
     );
@@ -177,19 +205,27 @@ export class MbrobotPlus
     this.infraredSensorMidlle = new InfraredSensor(
       scene,
       this,
-      MidIROfSet,
+      this.offsets.MidIROfSet,
       undefined,
       undefined,
     );
-    this.underGlowLED1 = new UnderGlowLED(scene, this, UnderGlowOffsetback);
+    this.underGlowLED1 = new UnderGlowLED(
+      scene,
+      this,
+      this.offsets.UnderGlowOffsetback,
+    );
     this.underGlowLED2 = new UnderGlowLED(scene, this, {
-      x: -UnderGlowOffsetback.x,
-      y: UnderGlowOffsetback.y,
+      x: -this.offsets.UnderGlowOffsetback.x,
+      y: this.offsets.UnderGlowOffsetback.y,
     });
-    this.underGlowLED0 = new UnderGlowLED(scene, this, UnderGlowOffsetfront);
+    this.underGlowLED0 = new UnderGlowLED(
+      scene,
+      this,
+      this.offsets.UnderGlowOffsetfront,
+    );
     this.underGlowLED3 = new UnderGlowLED(scene, this, {
-      x: -UnderGlowOffsetfront.x,
-      y: UnderGlowOffsetfront.y,
+      x: -this.offsets.UnderGlowOffsetfront.x,
+      y: this.offsets.UnderGlowOffsetfront.y,
     });
 
     this.rotationWithWheels(rotation);
@@ -227,11 +263,11 @@ export class MbrobotPlus
     const sinA = Math.sin(rotation);
 
     // Original offsets relative to the car center
-    const localXRight = this.width / 2 - (WheelXoffset - 6);
-    const localYRight = WheelYoffset;
+    const localXRight = this.width / 2 - (this.offsets.WheelXoffset - 6);
+    const localYRight = this.offsets.WheelYoffset;
 
-    const localXLeft = -this.width / 2 + (WheelXoffset - 6);
-    const localYLeft = WheelYoffset;
+    const localXLeft = -this.width / 2 + (this.offsets.WheelXoffset - 6);
+    const localYLeft = this.offsets.WheelYoffset;
 
     // Rotate the wheel positions
     const rotatedXRight = localXRight * cosA - localYRight * sinA;
@@ -275,5 +311,12 @@ export class MbrobotPlus
     } else if (led == 1) {
       this.glowlightRight.setLed(onoff);
     }
+  }
+
+  setAllUnterGlowLED(r: number, g: number, b: number) {
+    this.underGlowLED0.setRGB(r, g, b);
+    this.underGlowLED1.setRGB(r, g, b);
+    this.underGlowLED2.setRGB(r, g, b);
+    this.underGlowLED3.setRGB(r, g, b);
   }
 }

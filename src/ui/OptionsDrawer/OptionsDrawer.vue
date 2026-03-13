@@ -96,7 +96,7 @@
             :label="$t('options-bar.layout.name')"
             :items="layoutList"
             @update:model-value="updateLayout"
-            :disabled="execState != 'idle'"
+            :disabled="execState == 'running'"
           >
             <template v-slot:selection="data">
               <span v-t="data.item.title"></span>
@@ -174,13 +174,12 @@
 <script lang="ts">
 import { saveAs } from "file-saver";
 import { storeToRefs } from "pinia";
-import { defineComponent, ref } from "vue";
+import { defineComponent } from "vue";
 import { useI18n } from "vue-i18n";
 import VueMarkdown from "vue-markdown-render";
 
 import { appStateStore } from "@/appStateStore";
 import { deviceStore } from "@/devices/deviceStore";
-import { pyodideStore } from "@/pyodide/pyodideStore";
 import { Midi } from "@tonejs/midi";
 import { alertStore } from "../Alerts/alertStore";
 import { codeStore } from "../Editor/codeStore";
@@ -265,10 +264,8 @@ export default defineComponent({
       },
     ];
 
-    const currentLayout = ref(layoutList[0]);
     function updateLayout(layout: any) {
       appStateStore().setConfig({ layout: JSON.parse(layout) });
-      pyodideStore().pyodideInitQueue();
     }
 
     async function saveFile() {
@@ -425,7 +422,6 @@ export default defineComponent({
       advancedSettingsOpen,
       showFullTraceback,
       layoutList,
-      currentLayout,
       updateLayout,
       locale,
       execState,

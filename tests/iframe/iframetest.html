@@ -1,9 +1,10 @@
 <body>
   <iframe
     src="http://localhost:8000/"
+    sandbox="allow-same-origin allow-scripts"
     id="iframe"
     style="height: 500px; width: 100%"
-    allow="usb;clipboard-write"
+    allow="usb;clipboard-write;crossorigin"
   >
   </iframe>
   <script
@@ -92,8 +93,18 @@
     const output = document.querySelector("#outputArea");
     output.innerHTML = "";
     window.addEventListener("message", function (event) {
-      console.log(event.data);
-      output.innerHTML = output.innerHTML + "<br>" + JSON.stringify(event.data);
+      const regex = /data:image\/png;base64,[A-Za-z0-9+\/]+=*/;
+      if (typeof event.data == "string" && event.data.match(regex)) {
+        output.innerHTML +=
+          "<br><a href='" +
+          event.data +
+          "' target='_blank' rel='noopener no-referrer'>" +
+          event.data +
+          "</a>";
+      } else {
+        output.innerHTML =
+          output.innerHTML + "<br>" + JSON.stringify(event.data);
+      }
     });
   </script>
 </body>

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
-import { computed, Reactive, reactive, ref } from "vue";
+import { computed, Reactive, ref, shallowReactive } from "vue";
 
-type TabType = "database" | "canvas" | "simulator" | "turtle";
+export type TabType = "database" | "canvas" | "simulator" | "turtle" | "image";
 
 export type Tab = {
   title: string;
@@ -10,11 +10,12 @@ export type Tab = {
   handler?: unknown;
   canvas?: HTMLCanvasElement;
   module?: string;
+  data?: string;
   ready: boolean;
 };
 
 export const tabStore = defineStore("tabStore", () => {
-  const tabList: Reactive<Reactive<Tab>[]> = reactive([]);
+  const tabList: Reactive<Tab>[] = shallowReactive([]);
   const activeTab = ref<number>(0);
 
   const showTabs = computed(() => {
@@ -47,13 +48,13 @@ export const tabStore = defineStore("tabStore", () => {
     if (!module) {
       module = type;
     }
-    let newTab = reactive({
+    let newTab = shallowReactive({
       title: name,
       type,
       module,
       onClose,
       ready: false,
-    }) as Reactive<Tab>;
+    }) as Tab;
     tabList.push(newTab);
     // Without this line, the animation looks weird when adding a new tab
     await new Promise((resolve) => setTimeout(resolve, 1));
@@ -76,6 +77,11 @@ export const tabStore = defineStore("tabStore", () => {
     }
   }
 
+  async function getTabIndexByModule(module: string): Promise<number> {
+    const index = tabList.findIndex((tab) => tab.module === module);
+    return index;
+  }
+
   /**
    * Get a tab by its type. If the tab does not exist, it creates a new one.
    * @param type The type of the tab to get
@@ -86,6 +92,15 @@ export const tabStore = defineStore("tabStore", () => {
       return tabList[existingTabIndex];
     } else {
       return await addTab(type, type, type);
+    }
+  }
+
+  async function getTabByModule(module: string, type: TabType): Promise<Tab> {
+    const existingTabIndex = tabList.findIndex((tab) => tab.module === module);
+    if (existingTabIndex !== -1) {
+      return tabList[existingTabIndex];
+    } else {
+      return await addTab(module, type, module);
     }
   }
 
@@ -119,8 +134,10 @@ export const tabStore = defineStore("tabStore", () => {
     tabList,
     getTabByType,
     getTabByName,
+    getTabByModule,
     clearTabs,
     size,
     showTabs,
+    getTabIndexByModule,
   };
 });

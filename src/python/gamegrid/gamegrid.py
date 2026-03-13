@@ -1,45 +1,41 @@
-import pygame
-import threading
-from enum import Enum
-import os
-from datetime import datetime
-from typing import List, Dict, Any, Optional, Tuple, Callable
-import time
-from math import exp
-import queue
-from pygame import Surface, SRCALPHA
 import asyncio
-from runner import run_as_task, NoAsyncify, kill_task
-from .ggactlistener import GGActListener
-from .ggkeylistener import GGKeyListener
-from .ggkeyrepeatlistener import GGKeyRepeatListener
-from .ggkeyevent import GGKeyEvent
-from .ggmouselistener import GGMouseListener
-from .ggmouse import GGMouse
-from .javamouselistener import JavaMouseListener
-from .javamousemotionlistener import JavaMouseMotionListener
-from .javamouseevent import JavaMouseEvent
-from runner import is_async
+import time
+from datetime import datetime
+from enum import Enum
+from math import exp, inf
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import gamegrid
+import pygame
+from java.awt import Color, Font, Point
+from java.awt.color import makeColor
+from java.awt.event import (KeyEvent, KeyListener, MouseEvent, MouseListener,
+                            MouseMotionListener)
+from pygame import SRCALPHA, Surface
+from runner import NoAsyncify, defaultrunner, is_async, kill_task, run_as_task
+from soundsystem import SoundPlayer
 
 # We'll assume these are implemented in separate files
 from .actor import Actor
-from .location import Location
-from .ggvector import GGVector
-from .ggcircle import GGCircle
-from .ggrectangle import GGRectangle
-from .ggline import GGLine
-from .ggcollisionarea import GGCollisionArea, CollisionType
-# from .ggtilemap import GGTileMap
-from .ggpanel import GGPanel
-# from .ggmouse import GGMouse
-from .ggpoint import Point
-from .ggcolor import GGColor as Color, makeColor
 from .ggactlistener import GGActListener
 from .ggactorcollisionlistener import GGActorCollisionListener
-from .ggkeylistener import GGKeyListener
+from .ggbackground import GGBackground
+from .ggcircle import GGCircle
+from .ggcollisionarea import CollisionType, GGCollisionArea
 from .ggkeyrepeatlistener import GGKeyRepeatListener
-from .ggkeyevent import GGKeyEvent
+from .ggline import GGLine
+from .ggmaze import GGMaze
+from .ggmouse import GGMouse
+from .ggmouselistener import GGMouseListener
+# from .ggtilemap import GGTileMap
+from .ggpanel import GGPanel
+from .ggrectangle import GGRectangle
+from .ggsound import GGSound
 from .ggtypechecking import register_type
+from .ggvector import GGVector
+from .location import Location
+from .textactor import TextActor
+from .ui import *
 
 
 @register_type
@@ -72,6 +68,13 @@ class GameGrid:
     WHITE = Color.WHITE
     YELLOW = Color.YELLOW
 
+    # Navigation bar constants
+    NAVIGATION_BAR_HEIGHT = 60
+    BUTTON_WIDTH = 80
+    BUTTON_HEIGHT = 30
+    SLIDER_WIDTH = 150
+    SLIDER_HEIGHT = 20
+
     nbRotSprites = 60
     myInstance = None
 
@@ -102,70 +105,6 @@ class GameGrid:
             cellSize = 20  # In default constructor, cell size is 20px not 60px
             gridColor = None
             isNavigation = False
-
-            # Initialize pygame
-            pygame.key.set_repeat(500, 200)
-
-            # Initialize instance variables
-            self._disposed = False
-            self._nbHorzCells = nbHorzCells
-            self._nbVertCells = nbVertCells
-            self._cellSize = cellSize
-            self._gridColor = gridColor
-            self._bgImagePath = None
-            self._bgImagePosX = 0
-            self._bgImagePosY = 0
-            self._bgColor = GameGrid.BLACK
-            self._simulationPeriod = 200
-            self.isRefreshEnabled = True
-            self.simulationPeriodNanos = self.simulationPeriod * 1_000_000
-            self.nbRotSprites = nbRotSprites
-            self._keyPressed = None
-            self._keyReleased = None
-            self._keyRepeated = None
-            self._mousePressed = None
-            self._mouseReleased = None
-            self._mouseDragged = None
-            self._mouseMoved = None
-            self._mouseEvent = None
-
-            # Scene management
-            self.sceneList = []
-            self.classList = []
-            self.actOrder = []
-            self.paintOrder = []
-            self.actListeners = []
-            self.keyListeners = []
-            self.ggMouseListeners = []
-            self.ggMouseEventMasks = []
-            self.javaMouseListeners = []
-            self.keyRepeatListeners = []
-            self._keyRepeatPeriod = 100  # Default key repeat period in milliseconds
-
-            # Game state
-            self.isGameThreadRunning = True
-            self.isRunning = False
-            self.isPaused = False
-            self.isSingleStep = False
-            self.isActEnabled = True
-
-            # Adjust dimensions
-            self.adjustDimensions()
-
-            # Setup for default constructor specific behavior
-            self.keyRepeatHandler = self.KeyRepeatHandler(self)
-            self.addKeyListener(self.keyRepeatHandler)
-            self.addActListener(self)
-            self.setGridColor(None)
-
-            self.isMouseEnabled = False
-
-            # set properties from kwargs if provided
-            for key, value in kwargs.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
-
-            return
 
         elif argc == 1 and isinstance(args[0], bool):
             # GameGrid(boolean isNavigation)
@@ -284,6 +223,13 @@ class GameGrid:
         self._mouseDragged = None
         self._mouseMoved = None
         self._mouseEvent = None
+        self._isNavigation = isNavigation
+
+        # Navigation bar components - custom UI elements
+        self.navigationBarHeight = self.NAVIGATION_BAR_HEIGHT if isNavigation else 0
+        self.nav_buttons = {}
+        self.period_slider = None
+        self.period_label = None
 
         # Scene management
         self.sceneList = []
@@ -310,16 +256,21 @@ class GameGrid:
         self.isPaused = False
         self.isSingleStep = False
         self.isActEnabled = True
+
         # Set up display dimensions
         self.adjustDimensions()
+
         # Initialize pygame display
         self.screen = None
         pygame.display.set_caption("GameGrid")
+
         # Background handling
         self.gPanel = GGPanel(self)
+
         # Initialize other components
         self.tileMap = None
         self.nbCycles = 0
+
         # Start game thread
         self._game_loop_task = run_as_task(self._gameLoop)
         GameGrid.myInstance = self
@@ -334,17 +285,59 @@ class GameGrid:
             if hasattr(self, key):
                 setattr(self, key, value)
 
+        gamegrid.g = self
+
     def initFrame(self, nbHorzCells, nbVertCells, cellSize, gridColor,
                   bgImagePath, isNavigation, nbRotSprites, undecorated):
         """Initialize the game window frame."""
-        # This would set up the pygame window and UI elements
-        # based on the parameters provided
         self.screen = pygame.display.set_mode(
-            (nbHorzCells * cellSize, nbVertCells * cellSize))
+            (nbHorzCells * cellSize, nbVertCells * cellSize + self.navigationBarHeight))
         pygame.display.set_caption("GameGrid")
 
-        # Initialize game loop task
-        self._game_loop_task = run_as_task(self._gameLoop)
+        # Initialize custom navigation bar
+        if isNavigation:
+            self.setupNavigationBar()
+
+    def setupNavigationBar(self):
+        """Setup the navigation bar with custom buttons and slider."""
+        if not self._isNavigation:
+            return
+
+        # Calculate positions for navigation elements
+        nav_y = self.nbVertCells * self.cellSize + 15  # 15px padding from game area
+        button_spacing = 10
+        current_x = 10
+
+        # Step button
+        self.nav_buttons['step'] = Button(
+            current_x, nav_y, self.BUTTON_WIDTH, self.BUTTON_HEIGHT, 'Step', onclick=self.doStep)
+        current_x += self.BUTTON_WIDTH + button_spacing
+
+        # Run/Pause button
+        def run_pause_onclick():
+            if self.isRunning:
+                self.doPause()
+            else:
+                self.doRun()
+        self.nav_buttons['run_pause'] = Button(
+            current_x, nav_y, self.BUTTON_WIDTH, self.BUTTON_HEIGHT, 'Run', onclick=run_pause_onclick)
+        current_x += self.BUTTON_WIDTH + button_spacing
+
+        # Reset button
+        self.nav_buttons['reset'] = Button(
+            current_x, nav_y, self.BUTTON_WIDTH, self.BUTTON_HEIGHT, 'Reset', onclick=self.doReset)
+        current_x += self.BUTTON_WIDTH + button_spacing * 2
+
+        # Period label
+        self.period_label = Label(
+            current_x, nav_y, 100, self.BUTTON_HEIGHT,
+            f'Period: {self._simulationPeriod}ms')
+        current_x += 110
+
+        # Period slider
+        self.period_slider = Slider(
+            current_x, nav_y + 5, self.SLIDER_WIDTH, self.SLIDER_HEIGHT,
+            1, 1000, self._simulationPeriod, log_scale=True, mirror=True)
 
     def getBgImagePath(self):
         """
@@ -594,20 +587,56 @@ class GameGrid:
         self.nbHorzPix = self.pgWidth + 1
         self.nbVertPix = self.pgHeight + 1
 
+    def getBg(self) -> GGBackground:
+        """
+        Returns the background of the game grid.
+        @return the background object
+        """
+        return self.gPanel
+
+    bg = property(getBg)
+
+    def getPanel(self) -> GGPanel:
+        """
+        Returns the panel of the game grid.
+        @return the panel object
+        """
+        return self.gPanel
+
+    panel = property(getPanel)
+
     async def _gameLoop(self):
         """Main game loop running in separate thread."""
+        last_simulation_time = None
+        time_since_last_simulation = None
+        time_remaining_until_next_simulation = None
         while self.isGameThreadRunning:
+            self.handleEvents()
+            acted = False
             if self.isRunning:
-                if self.isActEnabled:
+                if self.isActEnabled and \
+                        (
+                            (not last_simulation_time or time_remaining_until_next_simulation <= 0)
+                            or self.isSingleStep
+                        ):
+                    last_simulation_time = time.time()
                     await is_async(self.actAll)
-                if self.simulationPeriodNanos > 0:
-                    await asyncio.sleep(self.simulationPeriodNanos / 1_000_000_000)
+                    acted = True
                 if self.isSingleStep:
                     self.isRunning = False
                     self.isSingleStep = False
             else:
                 self.isPaused = True
-                await asyncio.sleep(0)
+            if not acted:
+                # If no act was performed, we still need to refresh the display because of possible events or user code
+                # refreshing is usually included in the act method
+                await is_async(self.refresh)
+            time_since_last_simulation = time.time(
+            ) - last_simulation_time if last_simulation_time else None
+            time_remaining_until_next_simulation = self.simulationPeriodNanos / \
+                1_000_000_000 - time_since_last_simulation if time_since_last_simulation else inf
+            if time_remaining_until_next_simulation and time_remaining_until_next_simulation > 0:
+                await asyncio.sleep(min(1/60, time_remaining_until_next_simulation))
 
     def addActor(self, actor: Actor, location: Location, direction: float = 0.0,
                  doRefresh: bool = True):
@@ -664,7 +693,6 @@ class GameGrid:
         """Execute one game cycle."""
         if doAct:
             self.nbCycles += 1
-            self.handleEvents()
 
             # Call act() for all registered listeners
             for listener in self.actListeners:
@@ -685,9 +713,12 @@ class GameGrid:
                                 actor.decreaseTileSimCount()
                             with NoAsyncify():  # disable asyncification for act method to avoid overheads
                                 actor.act()
-                            actor.nbCycles += 1
-                            # TODO: Implement collision detection here
-                            actor.initStepCount()
+                                actor.nbCycles += 1
+                                if actor.isActorCollisionEnabled():
+                                    collisionActors = actor.getCollisionActors()
+                                    if collisionActors:
+                                        self.checkActorCollision(actor, collisionActors)
+                                actor.initStepCount()
 
         # Rendering
         self.screen.fill(self.bgColor)
@@ -711,6 +742,25 @@ class GameGrid:
                     idVisible = actor.getIdVisible()
                     if idVisible >= 0:
                         actor.draw(self.screen, idVisible)
+
+        # Draw navigation bar
+        if self._isNavigation:
+            # Draw separator line
+            pygame.draw.line(self.screen, (128, 128, 128),
+                             (0, self.pgHeight), (self.pgWidth, self.pgHeight), 2)
+            # Draw navigation bar background
+            nav_rect = pygame.Rect(
+                0, self.pgHeight, self.pgWidth, self.navigationBarHeight)
+            pygame.draw.rect(self.screen, (240, 240, 240), nav_rect)
+
+            # Draw custom UI elements
+            if self.nav_buttons:
+                for button in self.nav_buttons.values():
+                    button.draw(self.screen)
+            if self.period_label:
+                self.period_label.draw(self.screen)
+            if self.period_slider:
+                self.period_slider.draw(self.screen)
 
         if self.screen:
             pygame.display.flip()
@@ -756,14 +806,23 @@ class GameGrid:
         isVert = (location.y == 0 or location.y == self.nbVertCells - 1)
         return isHorz or isVert
 
-    def toPoint(self, location: Location) -> Tuple[int, int]:
+    def toPoint(self, location: Location) -> Point:
         """Convert grid location to pixel coordinates."""
         x = self.cellSize // 2 + location.x * self.cellSize
         y = self.cellSize // 2 + location.y * self.cellSize
-        return (x, y)
+        return Point(x, y)
 
-    def toLocation(self, x: int, y: int) -> Location:
+    def toLocation(self, x: int | Point, y: Optional[int] = None) -> Location:
         """Convert pixel coordinates to grid location."""
+        # Adjust y coordinate to account for navigation bar if coordinates are in window space
+        if isinstance(x, Point):
+            assert y is None
+            y = x.y
+            x = x.x
+
+        if y >= self.pgHeight:  # If y is beyond the game area, it might be in navigation bar
+            y = self.pgHeight - 1  # Clamp to bottom of game area
+
         if x < 0:
             xCell = ((x + 1) // self.cellSize) - 1
         else:
@@ -774,8 +833,12 @@ class GameGrid:
             yCell = y // self.cellSize
         return Location(xCell, yCell)
 
-    def toLocationInGrid(self, x: int, y: int) -> Location:
+    def toLocationInGrid(self, x: int | Point, y: int | None = None) -> Location:
         """Convert pixel coordinates to grid location, constrained to grid bounds."""
+        if isinstance(x, Point):
+            y = x.y
+            x = x.x
+        assert isinstance(x, int) and (y is None or isinstance(y, int))
         if x < 0:
             x = 0
         if x > self.pgWidth - 1:
@@ -845,6 +908,9 @@ class GameGrid:
             millisec = 0
         self._simulationPeriod = millisec
         self.simulationPeriodNanos = self.simulationPeriod * 1_000_000
+        if self.period_slider and self.period_label:
+            self.period_slider.set_value(millisec)
+            self.period_label.set_text(f'Period: {millisec}ms')
 
     def getSimulationPeriod(self) -> int:
         """Get the current simulation period."""
@@ -896,6 +962,9 @@ class GameGrid:
 
     def doRun(self, changeLabelOnly: bool = False):
         """Start the simulation cycling."""
+        run_pause_button = self.nav_buttons.get('run_pause')
+        if run_pause_button:
+            run_pause_button.set_text('Pause')
         if not changeLabelOnly:
             if self.isRunning:
                 return
@@ -905,14 +974,21 @@ class GameGrid:
 
     def doPause(self, changeLabelOnly: bool = False):
         """Pause the simulation cycling."""
+        run_pause_button = self.nav_buttons.get('run_pause')
+        if run_pause_button:
+            run_pause_button.set_text('Run')
         if not changeLabelOnly:
             if not self.isRunning:
                 return
             self.isRunning = False
-            nb = 0
-            while not self.isPaused and nb < 10:
-                time.sleep(0.1)
-                nb += 1
+            # The original intent of the following bit was likely
+            # to block until the main game loop actually starts pausing.
+            # Unclear why this is necessarily needed, and might cause deadlocks if calling doPause() inside act()?
+            # Commented out to keep UI responsive. Revisit in case consistency issues arise with doPause()
+            # nb = 0
+            # while not self.isPaused and nb < 10:
+            #    time.sleep(0.1)
+            #    nb += 1
 
     def doStep(self, changeLabelOnly: bool = False):
         """Run one simulation step."""
@@ -945,6 +1021,14 @@ class GameGrid:
             self.reset()
             self.refresh()
 
+    def checkActorCollision(self, actor: Actor, collisionActors: List[Actor]) -> None:
+        """Check for collisions of actor 'a' with a list of other actors."""
+        if not actor.isActorCollisionRearmed():
+            return
+        for a in collisionActors:
+            if self.isActorColliding(actor, a):
+                actor._notifyActorCollision(a)
+
     def isActorColliding(self, a1: Actor, a2: Actor) -> bool:
         """Check if two actors are colliding."""
         id1 = a1.getIdVisible()
@@ -964,19 +1048,130 @@ class GameGrid:
         type1 = a1.getCurrentCollisionType(id1)
         type2 = a2.getCurrentCollisionType(id2)
 
-        # Implement collision detection based on types
-        # TODO: Implement remaining collision type checks
-        return False  # Default to no collision
+        if type1 == CollisionType.CIRCLE and type2 == CollisionType.CIRCLE:
+            return circle1.isIntersecting(circle2)
+
+        if type1 == CollisionType.CIRCLE and type2 == CollisionType.RECTANGLE:
+            if a2.isRotatable():
+                return circle1.isIntersecting(rect2)
+            else:
+                r2 = rect2.getAWTRectangle()
+                return circle1.isIntersecting(r2)
+
+        if type1 == CollisionType.RECTANGLE and type2 == CollisionType.CIRCLE:
+            if a1.isRotatable():
+                return circle2.isIntersecting(rect1)
+            else:
+                r1 = rect1.getAWTRectangle()
+                return circle2.isIntersecting(r1)
+
+        if type1 == CollisionType.RECTANGLE and type2 == CollisionType.RECTANGLE:
+            if a1.isRotatable() or a2.isRotatable():  # use advanced collision detection (SAT)
+                # For better efficiency we check first if the rectangles are far away
+                circumradius1 = rect1.getCircumradius()
+                circumradius2 = rect2.getCircumradius()
+                v1 = GGVector(self.toPoint(a1.getLocation()).x,
+                              self.toPoint(a1.getLocation()).y)
+                v2 = GGVector(self.toPoint(a2.getLocation()).x,
+                              self.toPoint(a2.getLocation()).y)
+                distance = v1.sub(v2).magnitude()
+                if distance > circumradius1 + circumradius2:
+                    return False
+                else:
+                    return rect1.isIntersecting(rect2)
+            else:  # Use standard collision detection with java.awt.Rectangle
+                r1 = rect1.getAWTRectangle()
+                r2 = rect2.getAWTRectangle()
+                return r1.intersects(r2)
+
+        if type1 == CollisionType.RECTANGLE and type2 == CollisionType.SPOT:
+            return rect1.isIntersecting(spot2, a1.isRotatable())
+
+        if type1 == CollisionType.SPOT and type2 == CollisionType.RECTANGLE:
+            return rect2.isIntersecting(spot1, a2.isRotatable())
+
+        if type1 == CollisionType.CIRCLE and type2 == CollisionType.SPOT:
+            return circle1.isIntersecting(spot2)
+
+        if type1 == CollisionType.SPOT and type2 == CollisionType.CIRCLE:
+            return circle2.isIntersecting(spot1)
+
+        if type1 == CollisionType.SPOT and type2 == CollisionType.SPOT:
+            c1 = GGCircle(spot1, 1)
+            c2 = GGCircle(spot2, 1)
+            return c1.isIntersecting(c2)
+
+        if type1 == CollisionType.SPOT and type2 == CollisionType.IMAGE:
+            return spot1.isIntersecting(
+                a2.getCurrentImageCenter(
+                    id2), a2.getCurrentImageDirection(id2),
+                a2.getCurrentImage(id2), a2.isRotatable())
+
+        if type1 == CollisionType.IMAGE and type2 == CollisionType.SPOT:
+            return spot2.isIntersecting(
+                a1.getCurrentImageCenter(
+                    id1), a1.getCurrentImageDirection(id1),
+                a1.getCurrentImage(id1), a1.isRotatable())
+
+        if type1 == CollisionType.CIRCLE and type2 == CollisionType.IMAGE:
+            return circle1.isIntersecting(
+                a2.getCurrentImageCenter(
+                    id2), a2.getCurrentImageDirection(id2),
+                a2.getCurrentImage(id2), a2.isRotatable())
+
+        if type1 == CollisionType.IMAGE and type2 == CollisionType.CIRCLE:
+            return circle2.isIntersecting(
+                a1.getCurrentImageCenter(
+                    id1), a1.getCurrentImageDirection(id1),
+                a1.getCurrentImage(id1), a1.isRotatable())
+
+        if type1 == CollisionType.RECTANGLE and type2 == CollisionType.LINE:
+            return rect1.isIntersecting(line2)
+
+        if type1 == CollisionType.LINE and type2 == CollisionType.RECTANGLE:
+            return rect2.isIntersecting(line1)
+
+        if type1 == CollisionType.CIRCLE and type2 == CollisionType.LINE:
+            return line2.isIntersecting(circle1)
+
+        if type1 == CollisionType.LINE and type2 == CollisionType.CIRCLE:
+            return line1.isIntersecting(circle2)
+
+        if type1 == CollisionType.LINE and type2 == CollisionType.LINE:
+            return line1.isIntersecting(line2)
+
+        if type1 == CollisionType.LINE and type2 == CollisionType.SPOT:
+            return line1.isIntersecting(spot2, 1E-6)
+
+        if type1 == CollisionType.SPOT and type2 == CollisionType.LINE:
+            return line2.isIntersecting(spot1, 1E-6)
+
+        if type1 == CollisionType.LINE and type2 == CollisionType.IMAGE:
+            return line1.isIntersecting(
+                a2.getCurrentImageCenter(
+                    id2), a2.getCurrentImageDirection(id2),
+                a2.getCurrentImage(id2), a2.isRotatable())
+
+        if type1 == CollisionType.IMAGE and type2 == CollisionType.LINE:
+            return line2.isIntersecting(
+                a1.getCurrentImageCenter(
+                    id1), a1.getCurrentImageDirection(id1),
+                a1.getCurrentImage(id1), a1.isRotatable())
+
+        return False
 
     def reset(self):
-        """Called when reset button is hit or doReset() is called."""
+        """
+        Empty method called when the reset button is hit or doReset() is called.
+        Override to get your own notification.
+        """
         pass
 
     def handleEvents(self):
         """Handle all pygame events."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                self.dispose()
+                self.quit()
             elif event.type == pygame.KEYDOWN:
                 self.handleKeyDown(event)
             elif event.type == pygame.KEYUP:
@@ -988,13 +1183,30 @@ class GameGrid:
             elif event.type == pygame.MOUSEMOTION:
                 self.handleMouseMotion(event)
 
+            # Handle custom UI events
+            self.handleCustomUIEvents(event)
+
+    def handleCustomUIEvents(self, event):
+        """Handle events for custom UI elements."""
+        if not self._isNavigation:
+            return
+
+        # Handle button events
+        for button_name, button in self.nav_buttons.items():
+            button.handle_event(event)
+
+        # Handle slider events
+        if self.period_slider and self.period_slider.handle_event(event):
+            new_period = int(self.period_slider.get_value())
+            self.setSimulationPeriod(new_period)
+
     def handleKeyDown(self, event: pygame.event.Event):
         """Handle key press events."""
-        gg_event = GGKeyEvent.fromPygameEvent(event)
-        self.keyCode = gg_event.getKeyCode()
+        java_event = KeyEvent.fromPygameEvent(event)
+        self.keyCode = java_event.getKeyCode()
         self.keyCodePressed = self.keyCode
-        self.keyChar = gg_event.getKeyChar()
-        self.keyModifiers = gg_event.getModifiers()
+        self.keyChar = java_event.getKeyChar()
+        self.keyModifiers = java_event.getModifiers()
         self.gotKey = True
 
         # Notify key listeners
@@ -1004,12 +1216,12 @@ class GameGrid:
             listeners.append(self._keyPressed)
 
         for listener in listeners:
-            if listener(gg_event):
+            if listener(java_event):
                 return
 
     def handleKeyUp(self, event: pygame.event.Event):
         """Handle key release events."""
-        gg_event = GGKeyEvent.fromPygameEvent(event)
+        java_event = KeyEvent.fromPygameEvent(event)
         self.keyCodePressed = None
 
         # Notify key listeners
@@ -1019,7 +1231,7 @@ class GameGrid:
             listeners.append(self._keyReleased)
 
         for listener in listeners:
-            if listener(gg_event):
+            if listener(java_event):
                 return
 
     def handleMouseDown(self, event: pygame.event.Event):
@@ -1028,6 +1240,11 @@ class GameGrid:
             return
 
         pos = event.pos
+
+        # Check if click is in navigation bar area
+        if self._isNavigation and pos[1] >= self.pgHeight:
+            return  # Let custom UI handle navigation bar clicks
+
         button = event.button
 
         if button == pygame.BUTTON_LEFT:  # Left click
@@ -1035,7 +1252,7 @@ class GameGrid:
         elif button in (pygame.BUTTON_RIGHT, pygame.BUTTON_MIDDLE):  # Right click
             self.ggNotifyMouseEvent(pos, GGMouse.rPress)
 
-        java_event = JavaMouseEvent.fromPygameEvent(event)
+        java_event = MouseEvent.fromPygameEvent(event)
         listeners = [listener.mousePressed for listener in self.javaMouseListeners if hasattr(
             listener, 'mousePressed')]
         if self._mousePressed:
@@ -1051,6 +1268,11 @@ class GameGrid:
             return
 
         pos = event.pos
+
+        # Check if click is in navigation bar area
+        if self._isNavigation and pos[1] >= self.pgHeight:
+            return  # Let custom UI handle navigation bar clicks
+
         button = event.button
 
         if button == pygame.BUTTON_LEFT:  # Left click
@@ -1058,7 +1280,7 @@ class GameGrid:
         elif button in (pygame.BUTTON_RIGHT, pygame.BUTTON_MIDDLE):  # Right click
             self.ggNotifyMouseEvent(pos, GGMouse.rRelease)
 
-        java_event = JavaMouseEvent.fromPygameEvent(event)
+        java_event = MouseEvent.fromPygameEvent(event)
         listeners = [listener.mouseReleased for listener in self.javaMouseListeners if hasattr(
             listener, 'mouseReleased')]
         if self._mouseReleased:
@@ -1074,6 +1296,11 @@ class GameGrid:
             return
 
         pos = event.pos
+
+        # Check if motion is in navigation bar area
+        if self._isNavigation and pos[1] >= self.pgHeight:
+            return  # Let custom UI handle navigation bar events
+
         buttons = event.buttons
 
         if buttons[0]:  # Left button
@@ -1086,7 +1313,7 @@ class GameGrid:
             self.ggNotifyMouseEvent(pos, GGMouse.move)
             drag = False
 
-        java_event = JavaMouseEvent.fromPygameEvent(event)
+        java_event = MouseEvent.fromPygameEvent(event)
         if drag:
             listeners = [listener.mouseDragged for listener in self.javaMouseListeners if hasattr(
                 listener, 'mouseDragged')]
@@ -1110,13 +1337,13 @@ class GameGrid:
                 if listener.mouseEvent(mouse):
                     return
 
-    def addKeyListener(self, listener: 'GGKeyListener'):
+    def addKeyListener(self, listener: 'KeyListener'):
         """Add a keyboard event listener."""
         if not hasattr(self, 'keyListeners'):
             self.keyListeners = []
         self.keyListeners.append(listener)
 
-    def removeKeyListener(self, listener: 'GGKeyListener'):
+    def removeKeyListener(self, listener: 'KeyListener'):
         """Remove a keyboard event listener."""
         if hasattr(self, 'keyListeners'):
             self.keyListeners.remove(listener)
@@ -1150,10 +1377,10 @@ class GameGrid:
         keyCodesPressed = pygame.key.get_pressed()
         return keyCodesPressed[keyCode]
 
-    def addMouseListener(self, listener: GGMouseListener | JavaMouseListener, mouseEventMask: int | None = None):
+    def addMouseListener(self, listener: GGMouseListener | MouseListener, mouseEventMask: int | None = None):
         """
         If mouseEventMasks is provided, a GGMouseListener is expected.
-        Otherwise, a JavaMouseListener is expected. 
+        Otherwise, a MouseListener is expected. 
 
         In the case of a GGMouseListener:
         Adds a GGMouseListener to get notifications from mouse events.
@@ -1162,9 +1389,9 @@ class GameGrid:
         Only the events defined as OR-combination in the specified mask are notified.
         If the mouse was disabled, it is enabled now.
 
-        In the case of a JavaMouseListener:
-        Adds a JavaMouseListener to get notifications from mouse events.
-        More than one JavaMouseListener may be registered. 
+        In the case of a MouseListener:
+        Adds a MouseListener to get notifications from mouse events.
+        More than one MouseListener may be registered. 
         They are called in the order they are added.
         The mouse is enabled if it was not enabled before.
         """
@@ -1175,32 +1402,32 @@ class GameGrid:
             self.ggMouseListeners.append(listener)
             self.ggMouseEventMasks.append(mouseEventMask)
 
-        elif isinstance(listener, JavaMouseListener):
+        elif isinstance(listener, MouseListener):
             if mouseEventMask is not None:
                 raise ValueError(
-                    "mouseEventMask must not be provided for JavaMouseListener")
+                    "mouseEventMask must not be provided for MouseListener")
             self.javaMouseListeners.append(listener)
 
         else:
             raise ValueError(
-                "Listener must be GGMouseListener or JavaMouseListener")
+                "Listener must be GGMouseListener or MouseListener")
 
         self._updateMouseEnabled()
 
-    def removeMouseListener(self, listener: GGMouseListener | JavaMouseListener):
+    def removeMouseListener(self, listener: GGMouseListener | MouseListener):
         if isinstance(listener, GGMouseListener):
             if listener in self.ggMouseListeners:
                 index = self.ggMouseListeners.index(listener)
                 self.ggMouseListeners.pop(index)
                 self.ggMouseEventMasks.pop(index)
 
-        elif isinstance(listener, JavaMouseListener):
+        elif isinstance(listener, MouseListener):
             if listener in self.javaMouseListeners:
                 self.javaMouseListeners.remove(listener)
 
         else:
             raise ValueError(
-                "Listener must be GGMouseListener or JavaMouseListener")
+                "Listener must be GGMouseListener or MouseListener")
 
         if not self.ggMouseListeners and not self.javaMouseListeners:
             self.isMouseEnabled = False
@@ -1468,6 +1695,32 @@ class GameGrid:
         if hasattr(self, 'frame'):
             self.navigationListener = listener
 
+    def getIsNavigation(self):
+        """Get navigation bar enabled state."""
+        return self._isNavigation
+
+    def setIsNavigation(self, isNavigation):
+        """Set navigation bar enabled state."""
+        self._isNavigation = isNavigation
+        old_height = self.navigationBarHeight
+        self.navigationBarHeight = self.NAVIGATION_BAR_HEIGHT if isNavigation else 0
+
+        # Recreate screen if navigation state changed
+        if (old_height == 0) != (self.navigationBarHeight == 0):
+            if self.screen:
+                self.screen = pygame.display.set_mode(
+                    (self.nbHorzCells * self.cellSize,
+                     self.nbVertCells * self.cellSize + self.navigationBarHeight))
+
+            if isNavigation and not self.nav_buttons:
+                self.setupNavigationBar()
+            elif not isNavigation:
+                self.nav_buttons = {}
+                self.period_slider = None
+                self.period_label = None
+
+    isNavigation = property(getIsNavigation, setIsNavigation)
+
     def addResetListener(self, listener):
         """Register a reset listener"""
         if hasattr(self, 'frame'):
@@ -1633,7 +1886,9 @@ class GameGrid:
 
     def show(self):
         """Show the game window"""
-        self.screen = pygame.display.set_mode((self.nbHorzPix, self.nbVertPix))
+        width = self.nbHorzCells * self.cellSize
+        height = self.nbVertCells * self.cellSize + self.navigationBarHeight
+        self.screen = pygame.display.set_mode((width, height))
         self._act(False)
 
     def hide(self):
@@ -1698,8 +1953,12 @@ class GameGrid:
         if pos is None:
             return None
         return self.toLocationInGrid(pos[0], pos[1])
-
+    
     def dispose(self):
+        self._disposed = True
+        defaultrunner.callback("closeTab", data=["gamegrid"])
+
+    def quit(self):
         """Dispose window and resources"""
         if self.isDisposed():
             return
@@ -1716,6 +1975,20 @@ class GameGrid:
         if GameGrid.myInstance:
             GameGrid.myInstance.dispose()
             GameGrid.myInstance = None
+
+    def playSound(self, sound: GGSound | str) -> SoundPlayer:
+        sound_path = sound if isinstance(sound, str) else sound.getPath()
+        player = SoundPlayer(sound_path)
+        player.setVolume(1000)
+        player.play()
+        return player
+
+    def playLoop(self, sound: GGSound | str) -> SoundPlayer:
+        sound_path = sound if isinstance(sound, str) else sound.getPath()
+        player = SoundPlayer(sound_path)
+        player.setVolume(1000)
+        player.playLoop()
+        return player
 
     def getDiagonalLocations(self, location, up):
         """Get locations on diagonal line through location."""
@@ -1918,11 +2191,15 @@ class GameGrid:
 
     doubleClickDelay = property(getDoubleClickDelay, setDoubleClickDelay)
 
-    async def delay(self, time):
-        """Delay for a specified time in milliseconds."""
-        await asyncio.sleep(time / 1000)
+    # TODO make this a static method without breaking asyncification
+    def delay(self, delay_time_ms):
+        """
+        Blocking delay for a specified time in milliseconds.
+        We rely on the Asyncifier to opportunistically replace this with an async sleep when possible.
+        """
+        time.sleep(delay_time_ms/1000)
 
-    class KeyRepeatHandler(GGKeyListener):
+    class KeyRepeatHandler(KeyListener):
         """Helper class for key repeat handling."""
 
         def __init__(self, game_grid):
@@ -1948,14 +2225,14 @@ class GameGrid:
                 kill_task(self._repeat_task)
                 self._repeat_task = None
 
-        def keyPressed(self, evt: 'GGKeyEvent'):
+        def keyPressed(self, evt: 'KeyEvent'):
             """Handle key press event."""
             code = evt.keyCode
             if code not in self.pressedKeyCodes:
                 self.pressedKeyCodes.append(code)
             return False
 
-        def keyReleased(self, evt):
+        def keyReleased(self, evt: 'KeyEvent'):
             """Handle key release event."""
             code = evt.keyCode
             if code in self.pressedKeyCodes:
@@ -2033,105 +2310,3 @@ class GameGrid:
             except:
                 pass
             return None
-
-    class GGMouse:
-        """Class for mouse event handling."""
-        lPress = 1
-        lRelease = 2
-        lClick = 4
-        lDClick = 8
-        rPress = 16
-        rRelease = 32
-        rClick = 64
-        rDClick = 128
-        lDrag = 256
-        rDrag = 512
-        enter = 1024
-        leave = 2048
-        move = 4096
-
-        def __init__(self, listener, eventType, x, y):
-            self.listener = listener
-            self.eventType = eventType
-            self.x = x
-            self.y = y
-
-        @staticmethod
-        def create(listener, eventType, x, y):
-            return GGMouse(listener, eventType, x, y)
-
-    class ToolBarStack:
-        """Class for toolbar handling."""
-        instances = []
-
-        @staticmethod
-        def initInstances():
-            ToolBarStack.instances = []
-
-    class SoundPlayer:
-        """Class for playing sound samples."""
-
-        def __init__(self, obj_or_url, path=None):
-            self.sound = None
-            self.volume = 1000
-            self.channel = None
-
-            if isinstance(obj_or_url, str):
-                self.loadSound(obj_or_url)
-            elif path is not None:
-                self.loadSound(path)
-            else:
-                try:
-                    self.loadSound(obj_or_url)
-                except:
-                    pass
-
-        def loadSound(self, path):
-            try:
-                self.sound = pygame.mixer.Sound(path)
-            except:
-                print(f"Could not load sound: {path}")
-
-        def play(self):
-            if self.sound:
-                self.channel = self.sound.play()
-
-        def playLoop(self):
-            # TODO: Check reference implementation for loop handling
-            raise NotImplementedError(
-                "Looping not implemented in this version")
-
-        def stop(self):
-            if self.channel:
-                self.channel.stop()
-
-        def setVolume(self, volume):
-            self.volume = volume
-            if self.sound:
-                self.sound.set_volume(volume / 1000)
-
-    class SoundPlayerExt(SoundPlayer):
-        """Extended sound player class for additional formats."""
-
-        def __init__(self, obj_or_url, path=None):
-            super().__init__(obj_or_url, path)
-
-    class GGSound(Enum):
-        """Enumeration of built-in sound samples."""
-        CLICK = "sounds/click.wav"
-        PING = "sounds/ping.wav"
-        BOING = "sounds/boing.wav"
-        EXPLOSION = "sounds/explosion.wav"
-
-        def getPath(self):
-            return self.value
-
-    class SharedConstants:
-        """Class containing shared constants."""
-        VERSION = "4.00 Apr 2015"
-        DEBUG_LEVEL_OFF = 0
-        DEBUG_LEVEL_LOW = 1
-        DEBUG_LEVEL_MEDIUM = 2
-        DEBUG_LEVEL_HIGH = 3
-        DEBUG = DEBUG_LEVEL_OFF
-        propertyVerbose = False

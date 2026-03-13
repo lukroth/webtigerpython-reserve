@@ -56,12 +56,13 @@ screen = pygame.display.set_mode((0, 0))
 
 while True:
     for e in pygame.event.get():
-        print(e)
+        if e.type == pygame.KEYDOWN or e.type == pygame.KEYUP or e.type == pygame.WINDOWSHOWN or e.type == pygame.TEXTINPUT:
+          print(e)
     time.sleep(0.1)
   `);
     await WTPpage.runCode();
     await WTPpage.checkOutputContains(
-      `<Event(32774-WindowShown {'window': None})>`,
+      `<Event(32773-WindowShown {'window': None})>`,
     ); //now it is ready to receive events
     await page.keyboard.press("r");
     await page.waitForTimeout(200);
@@ -97,7 +98,7 @@ while True:
         `);
     await WTPpage.runCode();
     await WTPpage.checkOutputContains(
-      `<Event(32774-WindowShown {'window': None})>`,
+      `<Event(32773-WindowShown {'window': None})>`,
     ); //now it is ready to receive events
     await page.mouse.move(0, 0);
     let canvas_box = await WTPpage.canvas.boundingBox();
@@ -135,6 +136,61 @@ pixelarray.main()
     await expect(canvas).toHaveScreenshot("pixelarray3.png");
     await page.keyboard.press("n");
     await expect(canvas).toHaveScreenshot("pixelarray4.png");
+  });
+
+  test("pygame examples aliens", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await page.setViewportSize({ width: 1500, height: 1500 });
+    await WTPpage.updateEditorContent(`
+from pygame.examples import *
+print("pygame ready")
+aliens.main()
+        `);
+    await WTPpage.runCode();
+    await WTPpage.checkOutputContains(`pygame ready`, { timeout: 30000 });
+    let canvas = WTPpage.canvas;
+    await expect(canvas).toHaveScreenshot("aliens.png", {
+      timeout: 30000,
+      maxDiffPixelRatio: 0.05,
+    });
+  });
+
+  test("pygame test quit event", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+import pygame
+
+# Initialize Pygame
+pygame.init()
+
+# Set up the display
+screen = pygame.display.set_mode((400, 300))
+pygame.display.set_caption("Quit Event Test")
+
+# Main game loop
+running = True
+print("ready")
+while running:
+    # Event handling
+    for event in pygame.event.get():
+        # Check for quit event (closing window)
+        if event.type == pygame.QUIT:
+            running = False
+    
+    # Fill screen with a background color
+    screen.fill((255, 255, 255))  # White background
+    
+    # Update the display
+    pygame.display.flip()
+
+# Quit Pygame
+print("quit")
+pygame.quit()
+        `);
+    await WTPpage.runCode();
+    await WTPpage.checkOutputContains(`ready`, { timeout: 30000 });
+    page.getByTestId("pygameQuitButton").click();
+    await WTPpage.checkOutputContains(`quit`);
   });
 
   test("pygame error", async ({ page }) => {

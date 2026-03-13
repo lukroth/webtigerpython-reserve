@@ -1,5 +1,5 @@
 <template>
-  <Splitpanes>
+  <Splitpanes @resize="onResize">
     <Pane>
       <v-card class="h-100">
         <v-container>
@@ -11,6 +11,7 @@
                 v-on:click="reload()"
                 icon
                 color="primary"
+                data-testid="startSimulatorBtn"
                 ><v-icon color="success"> mdi-play</v-icon>
                 <v-tooltip activator="parent" location="top">
                   {{ $t("microcomputer-simulator.start") }}</v-tooltip
@@ -191,13 +192,21 @@
               class="ma-1"
               density="comfortable"
             >
-              <v-btn v-on:click="zoomLevel(true)" icon>
+              <v-btn v-on:click="zoomLevel(true)" data-testid="zoomInBtn" icon>
                 <v-icon> mdi-magnify-plus</v-icon>
               </v-btn>
-              <v-btn v-on:click="zoomLevel(false)" icon>
+              <v-btn
+                v-on:click="zoomLevel(false)"
+                data-testid="zoomOutBtn"
+                icon
+              >
                 <v-icon> mdi-magnify-minus</v-icon>
               </v-btn>
-              <v-btn v-on:click="zoomLevelReset()" icon>
+              <v-btn
+                v-on:click="zoomLevelReset()"
+                data-testid="recenterBtn"
+                icon
+              >
                 <v-icon> mdi-target-variant</v-icon>
               </v-btn>
             </v-btn-group>
@@ -299,6 +308,7 @@ import { getExecFlags } from "@/utils";
 import { userInputStore } from "../../UserInput/userInputStore";
 import { CalliopeBot } from "./game/robots/calliopeBot";
 import { Mbrobot } from "./game/robots/mbrobot";
+import { MbrobotPlusV3 } from "./game/robots/mbrobotPlusV3";
 import { simulatorLevelStore } from "./game/scenes/simulatorLevelStore";
 
 //Microcomputer Iframe
@@ -356,6 +366,16 @@ function forceReload() {
     isMuted.value = false;
     iframeRunning = false;
   }
+}
+
+let resizeTimer: number | undefined;
+
+function onResize() {
+  clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    const scene = toRaw(phaserRef.value?.scene);
+    scene && resetZoom(scene);
+  }, 120);
 }
 
 /**
@@ -459,7 +479,11 @@ function messageListener(event: MessageEvent) {
         const res = event.data.data.split(" ");
         var result = -1;
         const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
-        if (scene && scene.robot instanceof MbrobotPlus) {
+        if (
+          scene &&
+          (scene.robot instanceof MbrobotPlus ||
+            scene.robot instanceof MbrobotPlusV3)
+        ) {
           switch (res[1]) {
             case "0": {
               result = scene.robot.infraredSensorRight2.output;
@@ -490,6 +514,7 @@ function messageListener(event: MessageEvent) {
       }
       //IR sensor digital reads for Maqueen Plus V2
       else if (event.data?.data?.includes("IRSensorAnalog")) {
+        console.log(event.data.data);
         const res = event.data.data.split(" ");
         var result = -1;
         const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
@@ -605,7 +630,9 @@ function messageListener(event: MessageEvent) {
         const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
         if (
           scene &&
-          (scene.robot instanceof Mbrobot || scene.robot instanceof MbrobotPlus)
+          (scene.robot instanceof Mbrobot ||
+            scene.robot instanceof MbrobotPlus ||
+            scene.robot instanceof MbrobotPlusV3)
         ) {
           switch (res[1]) {
             case "0": {
@@ -640,6 +667,13 @@ function messageListener(event: MessageEvent) {
               );
               break;
             }
+            case "-1": {
+              scene.robot.setAllUnterGlowLED(
+                res[2] as number,
+                res[3] as number,
+                res[4] as number,
+              );
+            }
           }
         }
       }
@@ -648,16 +682,79 @@ function messageListener(event: MessageEvent) {
         const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
         if (
           scene &&
-          (scene.robot instanceof Mbrobot || scene.robot instanceof MbrobotPlus)
+          (scene.robot instanceof Mbrobot ||
+            scene.robot instanceof MbrobotPlus ||
+            scene.robot instanceof MbrobotPlusV3)
         ) {
           scene.robot.underGlowLED0.clear();
           scene.robot.underGlowLED1.clear();
           scene.robot.underGlowLED2.clear();
           scene.robot.underGlowLED3.clear();
         }
+      } else if (event.data?.data?.includes("getLidarData")) {
+        const res = event.data.data.split(":");
+        const vals = res[1].split(",");
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        let result: number[] | number[][] = [];
+        if (scene && scene.robot instanceof MbrobotPlusV3) {
+          switch (res[2]) {
+            case "1":
+              let mode = JSON.parse(res[1])[1][3];
+              scene.robot.setLidarMode(mode);
+              result = [0];
+              break;
+            case "2":
+              result = scene.robot.getLidarData().flat();
+              break;
+            case "3":
+              let srow = JSON.parse(res[1])[1][0];
+              let scol = JSON.parse(res[1])[1][1];
+              result = [scene.robot.getLidarData()[srow][scol]];
+              break;
+            case "5":
+              let row = JSON.parse(res[1])[1][0];
+              result = scene.robot.getLidarData()[row];
+              break;
+            case "6":
+              let col = JSON.parse(res[1])[1][0];
+              result = scene.robot
+                .getLidarData()
+                .map((row: number[]) => row[col]);
+              break;
+            default:
+              break;
+          }
+        }
+        isInput = true;
+
+        //convert to byte array with 256 base. 2 bytes per number
+        result as number[];
+        let returnArray = new Array(result.length * 2);
+        for (let i = 0; i < result.length; i++) {
+          let num = result[i] as number;
+          returnArray[i * 2] = num % 256;
+          returnArray[i * 2 + 1] = Math.floor(num / 256);
+        }
+        giveInputToMicrocomputerSimulator(returnArray.toString());
+      } else if (event.data?.data?.includes("setLED")) {
+        const res = event.data.data.split(":");
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && scene.robot instanceof MbrobotPlusV3) {
+          if (event.data?.data?.includes("setLEDLeft")) {
+            scene.robot.setLed(0, res[1]);
+          } else if (event.data?.data?.includes("setLEDRight")) {
+            scene.robot.setLed(1, res[1]);
+          } else if (event.data?.data?.includes("setLEDs")) {
+            scene.robot.setLed(0, Number(res[1]));
+            scene.robot.setLed(1, Number(res[2]));
+          } else {
+            scene.robot.setLed(0, Number(res[1]));
+            scene.robot.setLed(1, Number(res[1]));
+          }
+        }
       }
     }
-    // consol output
+    // console output
     /**
      * all messages send as input to simmulator are also received
      *
@@ -726,6 +823,8 @@ async function startMicrocomputerSimulator() {
   if (scene) {
     if (codeStore().code.includes("mbrobot_plusV2")) {
       updateRobot("mbplus");
+    } else if (codeStore().code.includes("mbrobot_plusV3")) {
+      updateRobot("mbplusV3");
     } else if (codeStore().code.includes("mbrobot")) {
       updateRobot("mb");
     } else if (codeStore().code.includes("callibot")) {

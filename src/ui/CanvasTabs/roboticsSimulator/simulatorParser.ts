@@ -12,6 +12,8 @@ export const randomParseString: string = "4eIlmL<31A";
 export function parseMiniForSim(librarieName: string, code: string): string {
   if (librarieName.includes("mbrobot_plusV2")) {
     return parseForMcQueenPlusV2(code);
+  } else if (librarieName.includes("mbrobot_plusV3")) {
+    return parseForMcQueenPlusV3(code);
   } else if (librarieName.includes("mbrobot")) {
     return parseForMcQueenLite(code);
   } else if (librarieName.includes("mbminibit")) {
@@ -125,6 +127,86 @@ export function parseForMiniBit(code: string): string {
 }
 
 /**
+ * parses mbrobot_plusV3 library to be exexcuted by simulator, by replacing pin read/writes with print/input statements
+ * also removes unneccessary try/catch statements to remove unwanted 'Please connect to Maqueen robot and switch it on.' Error
+ * @param code code to parse
+ * @returns parsed code
+ */
+export function parseForMcQueenPlusV3(code: string): string {
+  // Motor writes
+  code = code.replaceAll(
+    /i2c\.write\(\s*16\s*,\s*(\w+)\s*\)/g,
+    `print("` +
+      randomParseString +
+      `setMotor:" + (" ".join(str(b) for b in $1)))`,
+  );
+
+  // Lidar Sensor
+  code = code.replaceAll(
+    /_f\d+\((.*?)\);(.*?),(.*?)=_f\d+\((.*?)\)/g,
+    `$2=True;$3=input("` +
+      randomParseString +
+      `getLidarData:" + str([$1]) + ":" + str($4));$3=bytearray([int(x) for x in $3.split(",")])`,
+  );
+
+  // IR sensors
+  code = code.replaceAll(
+    /\(B&2\*\*(.*?)\)>>A\.index/g,
+    ` int(input("` + randomParseString + `IRSensorDigital " + str($1)))`,
+  );
+  code = code.replaceAll(
+    /B\[1\+2\*A\.index\]/g,
+    `int(input("` + randomParseString + `IRSensorAnalog_low " + str(A.index)))`,
+  );
+  code = code.replaceAll(
+    /B\[2\+2\*A\.index\]/g,
+    `int(input("` +
+      randomParseString +
+      `IRSensorAnalog_high " + str(A.index)))`,
+  );
+
+  // NeoPixel / underglow
+  //filRGB
+  code = code.replaceAll(
+    /_g\d+\.fill\(\((.*?),(.*?),(.*?)\)\)/g,
+    'print("' +
+      randomParseString +
+      'setUnderGlowRGB:" + str(-1) + ":" + str($1) + ":" + str($2) + ":" + str($3)) ',
+  );
+  //clearRGB
+  code = code.replaceAll(
+    /_g\d+.clear\(\)/g,
+    'print("' + randomParseString + 'clearUnderGlowRGB")',
+  );
+  // remove try/except runtimeerror
+  code = code.replace(
+    /try:\s*([\s\S]*?)\n\s*except:raise RuntimeError\(_g\d+\)/g,
+    "$1",
+  );
+
+  code = code.replace(
+    /(?<=def setLEDLeft\((.*)\):).*/g,
+    'print("' + randomParseString + 'setLEDLeft:" + str($1))',
+  );
+
+  code = code.replace(
+    /(?<=def setLEDRight\((.*)\):).*/g,
+    'print("' + randomParseString + 'setLEDRight:" + str($1))',
+  );
+
+  code = code.replace(
+    /(?<=def setLEDs\((.*),(.*)\):).*/g,
+    'print("' + randomParseString + 'setLEDs:" + str($1) + ":" + str($2))',
+  );
+
+  code = code.replace(
+    /(?<=def setLED\((.*)\):).*/g,
+    'print("' + randomParseString + 'setLED:" + str($1))',
+  );
+  return code;
+}
+
+/**
  * parses mbrobot_plusV2 library to be exexcuted by simulator, by replacing pin read/writes with print/input statements
  * also removes unneccessary try/catch statements to remove unwanted 'Please connect to Maqueen robot and switch it on.' Error
  * @param code code to parse
@@ -137,7 +219,7 @@ export function parseForMcQueenPlusV2(code: string): string {
     /i2c\.write\(16\,(_g4)\)/g,
     'print("' +
       randomParseString +
-      'setMotor:" + (" ".join(str(b) for b in _g4)))',
+      'setMotor:" + (" ".join(str(b) for b in $1)))',
   );
 
   //Sensors
@@ -166,24 +248,25 @@ export function parseForMcQueenPlusV2(code: string): string {
       randomParseString +
       'setAllLED:" + (":".join(str(b) for b in _g11)))',
   );
-  //filRGB
+  //fillRGB
   code = code.replaceAll(
-    /_g12\[(.*?)\]=(.*?),(.*?),(.*?)e/g,
+    /_g\d+\[(.*?)\]=(.*?),(.*?),(.*?)(?=[;\n])/g,
     'print("' +
       randomParseString +
-      'setUnderGlowRGB:" + str($1) + ":" +str($2) + ":" +str($3) + ":" +str(blue)) ',
+      'setUnderGlowRGB:" + str($1) + ":" + str($2) + ":" + str($3) + ":" + str($4)) ',
   );
+
   //clearRGB
   code = code.replaceAll(
-    /_g12.clear\(\)/g,
+    /_g\d+.clear\(\)/g,
     'print("' + randomParseString + 'clearUnderGlowRGB")',
   );
   //remove try/catch with Error
   code = code.replaceAll(/try:/g, "");
   code = code.replaceAll(/except:raise RuntimeError\(_g14\)/g, "");
-
   return code;
 }
+
 /**
  * parses callibot library to be exexcuted by simulator, by replacing pin read/writes with print/input statements
  * also removes unneccessary try/catch statements to remove unwanted 'Please switch on Robot!' Error

@@ -69,7 +69,7 @@ export class DatabaseD3Handler {
     // In constructor:
     this.zoomBehavior = d3
       .zoom<HTMLCanvasElement, unknown>()
-      .scaleExtent([0.1, 5])
+      .scaleExtent([0.5, 3])
       .on("zoom", (event) => this.zoomed(event));
 
     // Create the D3 force simulation with actual canvas dimensions
@@ -92,6 +92,7 @@ export class DatabaseD3Handler {
           node.fy = node.y;
         });
         this.simulation.stop();
+        this.recenter();
       });
 
     this.loadIcons();
@@ -188,6 +189,28 @@ export class DatabaseD3Handler {
     // Restart the simulation
     this.simulation.alpha(1).restart();
     this.updateCanvasSize();
+  }
+
+  public zoom(factor: number): void {
+    if (!this.zoomBehavior) return;
+
+    const canvas = this.canvas;
+
+    // Focal point: center of canvas
+    const cx = canvas.clientWidth / 2;
+    const cy = canvas.clientHeight / 2;
+
+    d3.select(canvas)
+      .transition()
+      .duration(120)
+      .call(this.zoomBehavior.scaleBy, factor, [cx, cy]);
+  }
+  public recenter(): void {
+    this.adjustViewToFitNodes();
+    const recenterK = this.zoomTransform.k;
+    const minK = recenterK * 0.5;
+    const maxK = 5;
+    this.zoomBehavior.scaleExtent([minK, maxK]);
   }
 
   // ----------------------------------------------------------
@@ -918,14 +941,7 @@ export class DatabaseD3Handler {
     );
 
     // Fixed zoom behavior - much simpler approach
-    d3.select(canvasEl)
-      .call(
-        d3
-          .zoom<HTMLCanvasElement, unknown>()
-          .scaleExtent([0.5, 5])
-          .on("zoom", (event) => this.zoomed(event)),
-      )
-      .on("dblclick.zoom", null);
+    d3.select(canvasEl).call(this.zoomBehavior).on("dblclick.zoom", null);
 
     // handle clicks & wheel events
     canvasEl.addEventListener("click", (event) => this.handleNodeClick(event));

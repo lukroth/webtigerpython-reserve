@@ -87,6 +87,9 @@ info-page:
 canvas:
   canvas: Ventana gráfica
   robotic: Robótica
+  image:
+    download: Descargar imagen
+    antialiasing: Antialiasing
 
 UI-error:
   file-type-error: Solo se permiten archivos Python

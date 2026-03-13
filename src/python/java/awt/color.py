@@ -1,13 +1,12 @@
-from dataclasses import dataclass
 import math
 import re
-from .ggtypechecking import register_type, gg_isinstance as isinstance
+from dataclasses import dataclass
+from TigerPython.errors import NotImplementedError
 from TigerPython.color_list import hex_to_name, name_to_hex
 
-# Mock classes to simulate Java's ColorSpace and Transparency
+# Mock classes to simulate Java's Color, ColorSpace and Transparency
 
 
-@register_type
 class ColorSpace:
     CS_sRGB = 1
     TYPE_RGB = 0
@@ -30,19 +29,15 @@ class ColorSpace:
             return 4
         return 0
 
-# Mock classes to simulate Java AWT interfaces
 
-
-@register_type
 class Transparency:
     OPAQUE = 1
     BITMASK = 2
     TRANSLUCENT = 3
 
 
-@register_type
 @dataclass
-class GGColor:
+class Color:
     r: int
     g: int
     b: int
@@ -52,25 +47,25 @@ class GGColor:
         """Initialize a color with RGB or RGBA values
 
         Multiple signatures supported:
-        - GGColor(r, g, b)
-        - GGColor(r, g, b, a)
-        - GGColor(rgb)
-        - GGColor(rgba, hasalpha)
-        - GGColor(r_float, g_float, b_float)
-        - GGColor(r_float, g_float, b_float, a_float)
-        - GGColor(colorspace, components, alpha)
+        - Color(r, g, b)
+        - Color(r, g, b, a)
+        - Color(rgb)
+        - Color(rgba, hasalpha)
+        - Color(r_float, g_float, b_float)
+        - Color(r_float, g_float, b_float, a_float)
+        - Color(colorspace, components, alpha)
         """
         self.color_space = None
 
         if len(args) == 1 and isinstance(args[0], int):
-            # GGColor(rgb)
+            # Color(rgb)
             rgb = args[0]
             self.r = (rgb >> 16) & 0xFF
             self.g = (rgb >> 8) & 0xFF
             self.b = rgb & 0xFF
             self.a = 255
         elif len(args) == 2 and isinstance(args[0], int) and isinstance(args[1], bool):
-            # GGColor(rgba, hasalpha)
+            # Color(rgba, hasalpha)
             rgba = args[0]
             has_alpha = args[1]
             self.r = (rgba >> 16) & 0xFF
@@ -78,7 +73,7 @@ class GGColor:
             self.b = rgba & 0xFF
             self.a = (rgba >> 24) & 0xFF if has_alpha else 255
         elif len(args) == 3 and isinstance(args[0], ColorSpace):
-            # GGColor(colorspace, components, alpha)
+            # Color(colorspace, components, alpha)
             self.color_space = args[0]
             components = args[1]
             alpha = args[2]
@@ -107,7 +102,7 @@ class GGColor:
         elif len(args) == 3:
             # Check if floats or ints
             if all(isinstance(arg, float) for arg in args):
-                # GGColor(r_float, g_float, b_float)
+                # Color(r_float, g_float, b_float)
                 for val in args:
                     if val < 0.0 or val > 1.0:
                         raise ValueError(
@@ -117,7 +112,7 @@ class GGColor:
                 self.b = int(args[2] * 255)
                 self.a = 255
             else:
-                # GGColor(r, g, b)
+                # Color(r, g, b)
                 for val in args:
                     if val < 0 or val > 255:
                         raise ValueError(
@@ -129,7 +124,7 @@ class GGColor:
         elif len(args) == 4:
             # Check if floats or ints
             if all(isinstance(arg, float) for arg in args):
-                # GGColor(r_float, g_float, b_float, a_float)
+                # Color(r_float, g_float, b_float, a_float)
                 for val in args:
                     if val < 0.0 or val > 1.0:
                         raise ValueError(
@@ -139,7 +134,7 @@ class GGColor:
                 self.b = int(args[2] * 255)
                 self.a = int(args[3] * 255)
             else:
-                # GGColor(r, g, b, a)
+                # Color(r, g, b, a)
                 for val in args:
                     if val < 0 or val > 255:
                         raise ValueError(
@@ -157,14 +152,14 @@ class GGColor:
 
     def __str__(self):
         if self.a == 255:
-            return f'GGColor({self.r}, {self.g}, {self.b})'
-        return f'GGColor({self.r}, {self.g}, {self.b}, {self.a})'
+            return f'Color({self.r}, {self.g}, {self.b})'
+        return f'Color({self.r}, {self.g}, {self.b}, {self.a})'
 
     def __repr__(self):
         return str(self)
 
     def __eq__(self, other):
-        if not isinstance(other, GGColor):
+        if not isinstance(other, Color):
             return False
         return (self.r == other.r and self.g == other.g and
                 self.b == other.b and self.a == other.a)
@@ -328,7 +323,7 @@ class GGColor:
         """Creates a new Color that is a brighter version of this Color"""
         i = 3
         if self.r == 0 and self.g == 0 and self.b == 0:
-            return GGColor(i, i, i, self.a)
+            return Color(i, i, i, self.a)
 
         factor = 1.0 / factor
 
@@ -347,14 +342,14 @@ class GGColor:
         g = min(255, int(g / factor))
         b = min(255, int(b / factor))
 
-        return GGColor(r, g, b, self.a)
+        return Color(r, g, b, self.a)
 
     def darker(self, factor=0.7):
         """Creates a new Color that is a darker version of this Color"""
         r = max(0, int(self.r * factor))
         g = max(0, int(self.g * factor))
         b = max(0, int(self.b * factor))
-        return GGColor(r, g, b, self.a)
+        return Color(r, g, b, self.a)
 
     # Java-compatible methods for component access
     def getRGBComponents(self, comp_array=None):
@@ -471,8 +466,7 @@ class GGColor:
         return Transparency.OPAQUE
 
     def createContext(self, cm, r, r2d, xform, hints):
-        raise NotImplementedError(
-            "Color.createContext() is not implemented in WebTigerPython")
+        raise NotImplementedError()
 
     # Static utility methods
 
@@ -550,8 +544,8 @@ class GGColor:
     @staticmethod
     def getHSBColor(h, s, b):
         """Creates a Color object based on HSB values"""
-        rgb = GGColor.HSBtoRGB(h, s, b)
-        return GGColor(rgb)
+        rgb = Color.HSBtoRGB(h, s, b)
+        return Color(rgb)
 
     @staticmethod
     def decode(nm):
@@ -569,7 +563,7 @@ class GGColor:
             # Handle decimal
             else:
                 value = int(nm)
-            return GGColor(value)
+            return Color(value)
         except ValueError:
             raise ValueError(f"Invalid color specification: {nm}")
 
@@ -580,21 +574,21 @@ class GGColor:
         if v is None:
             # Try to interpret nm as a color value
             try:
-                return GGColor.decode(nm)
+                return Color.decode(nm)
             except ValueError:
                 return None
-        elif isinstance(v, GGColor):
+        elif isinstance(v, Color):
             # Use v as default color
             try:
-                return GGColor.decode(nm)
+                return Color.decode(nm)
             except ValueError:
                 return v
         elif isinstance(v, int):
             # Use v as default integer color value
             try:
-                return GGColor.decode(nm)
+                return Color.decode(nm)
             except ValueError:
-                return GGColor(v)
+                return Color(v)
         return None
 
     # Predefined colors (static class attributes)
@@ -636,43 +630,43 @@ class GGColor:
 
 
 # Initialize the predefined colors (uppercase versions)
-GGColor.BLACK = GGColor(0, 0, 0)
-GGColor.BLUE = GGColor(0, 0, 255)
-GGColor.CYAN = GGColor(0, 255, 255)
-GGColor.DARK_GRAY = GGColor(64, 64, 64)
-GGColor.GRAY = GGColor(128, 128, 128)
-GGColor.GREEN = GGColor(0, 255, 0)
-GGColor.LIGHT_GRAY = GGColor(192, 192, 192)
-GGColor.MAGENTA = GGColor(255, 0, 255)
-GGColor.ORANGE = GGColor(255, 200, 0)
-GGColor.PINK = GGColor(255, 175, 175)
-GGColor.RED = GGColor(255, 0, 0)
-GGColor.WHITE = GGColor(255, 255, 255)
-GGColor.YELLOW = GGColor(255, 255, 0)
-GGColor.PURPLE = GGColor(128, 0, 128)
-GGColor.VIOLET = GGColor(238, 130, 238)
-GGColor.BROWN = GGColor(165, 42, 42)
+Color.BLACK = Color(0, 0, 0)
+Color.BLUE = Color(0, 0, 255)
+Color.CYAN = Color(0, 255, 255)
+Color.DARK_GRAY = Color(64, 64, 64)
+Color.GRAY = Color(128, 128, 128)
+Color.GREEN = Color(0, 255, 0)
+Color.LIGHT_GRAY = Color(192, 192, 192)
+Color.MAGENTA = Color(255, 0, 255)
+Color.ORANGE = Color(255, 200, 0)
+Color.PINK = Color(255, 175, 175)
+Color.RED = Color(255, 0, 0)
+Color.WHITE = Color(255, 255, 255)
+Color.YELLOW = Color(255, 255, 0)
+Color.PURPLE = Color(128, 0, 128)
+Color.VIOLET = Color(238, 130, 238)
+Color.BROWN = Color(165, 42, 42)
 
 # Initialize lowercase aliases of predefined colors
-GGColor.black = GGColor.BLACK
-GGColor.blue = GGColor.BLUE
-GGColor.cyan = GGColor.CYAN
-GGColor.darkGray = GGColor.DARK_GRAY
-GGColor.gray = GGColor.GRAY
-GGColor.green = GGColor.GREEN
-GGColor.lightGray = GGColor.LIGHT_GRAY
-GGColor.magenta = GGColor.MAGENTA
-GGColor.orange = GGColor.ORANGE
-GGColor.pink = GGColor.PINK
-GGColor.red = GGColor.RED
-GGColor.white = GGColor.WHITE
-GGColor.yellow = GGColor.YELLOW
-GGColor.purple = GGColor.PURPLE
-GGColor.violet = GGColor.VIOLET
-GGColor.brown = GGColor.BROWN
+Color.black = Color.BLACK
+Color.blue = Color.BLUE
+Color.cyan = Color.CYAN
+Color.darkGray = Color.DARK_GRAY
+Color.gray = Color.GRAY
+Color.green = Color.GREEN
+Color.lightGray = Color.LIGHT_GRAY
+Color.magenta = Color.MAGENTA
+Color.orange = Color.ORANGE
+Color.pink = Color.PINK
+Color.red = Color.RED
+Color.white = Color.WHITE
+Color.yellow = Color.YELLOW
+Color.purple = Color.PURPLE
+Color.violet = Color.VIOLET
+Color.brown = Color.BROWN
 
 
-def makeColor(*args) -> GGColor:
+def makeColor(*args) -> Color:
     """
     Creates and returns a color.
 
@@ -704,7 +698,7 @@ def makeColor(*args) -> GGColor:
     To make recursion possible
     e.g. makeColor(makeColor(...)) 
     '''
-    if len(args) == 1 and type(args[0]) == GGColor:
+    if len(args) == 1 and type(args[0]) == Color:
         return args[0]
 
     # Parse arguments according to first parameter
@@ -714,7 +708,7 @@ def makeColor(*args) -> GGColor:
                 a = args[2]
             else:
                 a = 1.0
-            c = GGColor.getHSBColor(args[1], 0.5, 1)
+            c = Color.getHSBColor(args[1], 0.5, 1)
             c.a = int(a * 255)
             return c
         else:
@@ -727,17 +721,17 @@ def makeColor(*args) -> GGColor:
                     f"invalid number of arguments for 'makeColor()': {len(args)}")
 
             if args[0] == "rgb":
-                c = GGColor(val1, val2, val3)
+                c = Color(val1, val2, val3)
             elif args[0] in ["hsl", "hsb"]:
-                c = GGColor.getHSBColor(val1, val3, val2)
+                c = Color.getHSBColor(val1, val3, val2)
             return c
 
     # parse args according to length
     elif len(args) == 1:
         if type(args[0]) == int:
-            return GGColor.from_int(args[0])
+            return Color.from_int(args[0])
         elif type(args[0]) == str:
-            return GGColor.from_name(args[0])
+            return Color.from_name(args[0])
         elif type(args[0]) in [tuple, list]:
             return makeColor(*args[0])
         else:
@@ -746,16 +740,16 @@ def makeColor(*args) -> GGColor:
         if type(args[0]) in [tuple, list]:
             return makeColor(*args[0], args[1])
         elif type(args[0]) == int:
-            c = GGColor.from_int(args[0])
+            c = Color.from_int(args[0])
             c.a = int(args[1] * 255)
             return c
         elif type(args[0]) == str:
-            c = GGColor.from_name(args[0])
+            c = Color.from_name(args[0])
             c.a = args[1]
             return c
         else:
             raise TypeError(f"invalid argument(s) for 'makeColor()': {args}")
     elif len(args) in [3, 4]:
-        return GGColor(*args)
+        return Color(*args)
     else:
         raise TypeError(f"invalid argument(s) for 'makeColor()': {args}")

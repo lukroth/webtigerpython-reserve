@@ -5,8 +5,7 @@ from typing import Callable
 import inspect
 from types import NoneType
 try:
-    import TigerPython
-    from TigerPython import makeColor
+    from TigerPython import makeColor, getRandomX11Color, NotImplementedError
     from gmusic import playTone
 except:
     pass
@@ -66,6 +65,12 @@ class ScreenObject:
     def isKeyCodePressed(self, keyCode: int):
         return pythonturtle.is_key_code_pressed(keyCode)
 
+    def setTitle(self, title):
+        return pythonturtle.title(title)
+
+    def setTitle(self, text: str):
+        return pythonturtle.title(text)
+
 
 def Screen():
     if GTurtle._screen is None:
@@ -95,7 +100,12 @@ def TurtleFrame(mousePressed: Callable[[], None] = None, mouseClicked: Callable[
     return Screen()
 
 
+def sendBlobImage():
+    pythonturtle.sendBlobImage()
+
 # Event decorators
+
+
 def keyPressed(func):
     pythonturtle.onkey(func, 'any')
     return func
@@ -146,9 +156,15 @@ class GTurtle:
         cls._pen = None
         cls._screen = None
 
-    def speed(self, newSpeed: int):
+    def speed(self, newSpeed: int = None):
+        if newSpeed <= 0 or newSpeed >= 100:
+            newSpeed = 100
+        try:
+            self.turtle.speed_100(newSpeed)
+        except:
+            # fallback for regular turtle backend
+            self.turtle.speed(int(newSpeed/10))
         self._speed = newSpeed
-        self.turtle.speed(newSpeed)
         return self
 
     def forward(self, steps: int):
@@ -176,7 +192,7 @@ class GTurtle:
     # Turtle State
     def hideTurtle(self):
         self.turtle.hideturtle()
-        self.turtle.speed(100)
+        self.speed(100)
         pythonturtle.tracer(1000, 0)
         self._hidden = True
         return self
@@ -184,7 +200,7 @@ class GTurtle:
 
     def showTurtle(self):
         self.turtle.showturtle()
-        self.turtle.speed(self._speed)
+        self.speed(self._speed)
         pythonturtle.tracer(1, 0)
         self._hidden = False
         return self
@@ -269,11 +285,17 @@ class GTurtle:
         self.turtle.circle(-radius)
         return self
 
-    def dot(self, radius: int):
+    def dot(self, radius: int, color=None):
         if radius < 0:
             raise ValueError("Radius has to be positive")
-        self.turtle.dot(radius)
+        self.turtle.dot(radius, color)
         return self
+
+    # def openDot(self, radius: int):
+    #     if radius < 0:
+    #         raise ValueError("Radius has to be positive")
+    #     self.turtle.dot(radius+1)
+    #     return
 
     def setHeading(self, deg: int):
         self.turtle.setheading(deg)
@@ -293,12 +315,12 @@ class GTurtle:
             if self._penDown:
                 self.turtle.penup()
             if not self._hidden:
-                self.turtle.speed(100)
+                self.turtle.speed('fastest')
             func(self, *args)
             if self._penDown:
                 self.turtle.pendown()
             if not self._hidden:
-                self.turtle.speed(self._speed)
+                self.speed(self._speed)
         return wrapper
 
     @_setPosGturtleWrapper
@@ -322,7 +344,8 @@ class GTurtle:
         height = self._screen.window_height()
         x = random.randint(-width // 2, width // 2)
         y = random.randint(-height // 2, height // 2)
-        return self.setPos(x, y)
+        self.setPos(x, y)
+        return self
 
     def home(self):
         self.setPos(0, 0)
@@ -337,13 +360,134 @@ class GTurtle:
     def getY(self):
         return self.turtle.ycor()
 
+    def getColor(self):
+        return self.turtle.fillcolor()
+    getFillColor = getColor
+
+    def getColorStr(self):
+        return self.turtle.fillcolor().colorstr
+    getFillColorStr = getColor
+
+    def getTextHeight(self):
+        return self._fontSize
+
+    def penErase(self):
+        color = pythonturtle.bgcolor()
+        return self.setPenColor(color)
+
+    def clone(self):
+        return self.turtle.clone()
+
+    def direction(self, x: int, y: int = None):
+        return self.turtle.towards(x, y)
+
+    def fill(self):
+        self.turtle.end_fill()
+        return self
+
+    def beep(self):
+        playTone(frequency=440, duration=1000)
+        return self
+
+    def spray(self, density: int, spread: int, size: int = 1):
+        self.hideTurtle()
+        heading = self.heading()
+        posX = int(self.getX())
+        posY = int(self.getY())
+        spread = round(spread*1.5)
+        self.penUp()
+        for i in range(density):
+            self.moveTo(random.randint(posX-spread, posX + spread),
+                        random.randint(posY - spread, posY + spread))
+            self.turtle.dot(size)
+            self.moveTo(posX, posY)
+        self.setHeading(heading)
+        self.penDown()
+        self.showTurtle()
+        return self
+
+    def stampTurtle(self, color=None):
+        if color:
+            originalColor = self.getColor()
+            self.setFillColor(color)
+            self.turtle.stamp()
+            self.setFillColor(originalColor)
+        else:
+            self.turtle.stamp()
+        return self
+
+    def fillToPoint(self, x: int = None, y: int = None):
+        raise NotImplementedError()
+
+    def fillToVertical(self, x: int):
+        raise NotImplementedError()
+
+    def fillToHorizontal(self, y: int):
+        raise NotImplementedError()
+
+    def fillOff(self, *args):
+        raise NotImplementedError()
+
+    def clip(self, *args):
+        raise NotImplementedError()
+
+    def wrap(self, *args):
+        raise NotImplementedError()
+
+    def getKeyModifiers(self, *args):
+        raise NotImplementedError()
+
+    def hideSimulationBar(self, *args):
+        raise NotImplementedError()
+
+    def isDisposed(self, *args):
+        raise NotImplementedError()
+
+    def isLeftMousButton(self, *args):
+        raise NotImplementedError()
+    isRightMouseButton = isLeftMousButton
+
+    def popState(self, *args):
+        raise NotImplementedError()
+
+    def printerPlot(self, *args):
+        raise NotImplementedError()
+
+    def pushState(self, *args):
+        raise NotImplementedError()
+
+    def putSleep(self, *args):
+        raise NotImplementedError()
+
+    def WakeUp(self, *args):
+        raise NotImplementedError()
+
+    def setCustomCursor(self, *args):
+        raise NotImplementedError()
+
+    def setFramePosition(self, x: int, y: int):
+        raise NotImplementedError()
+
+    def setFramePositionCenter(self, *args):
+        raise NotImplementedError()
+
+    def setPlaygroundSize(self, x, y, *args):
+        pythonturtle.screensize(x, y)
+        return self
+
+    def setScreenPos(self, *args):
+        raise NotImplementedError()
+
+    def showSimulationBar(self, *args):
+        raise NotImplementedError()
+
     def distance(self, x: int, y: int = None):
         return self.turtle.distance(x, y)
 
     def towards(self, x: int, y: int = None):
         return self.turtle.towards(x, y)
 
-    def setRandomHeading(self):
+    def setRandomHeading(self, *args):
         self.turtle.setheading(random.randint(0, 360))
         return self
 
@@ -434,7 +578,7 @@ def Turtle(*args):
 
 
 def delay(duration: float):
-    pythonturtle.delay(duration)
+    pythonturtle.sleep(duration)
 
 
 wait = delay

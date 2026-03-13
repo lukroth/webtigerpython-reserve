@@ -1,7 +1,9 @@
 from .gpanel import (
     Color,
+    X11Color,
     Size,
     Font,
+    makeGPanel as GPanel,
     makeGPanel,
     mouseClicked,
     mouseSingleClicked,
@@ -81,4 +83,14 @@ from .gpanel import (
     repaint,
     quit,
     title,
+    isDisposed,
+    dispose,
+    addStatusBar,
+    setStatusText,
+    windowPosition,
+    drawPanelGrid
 )
+from TigerPython import (
+    getRandomX11Color,
+)
+

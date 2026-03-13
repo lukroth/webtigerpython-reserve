@@ -88,6 +88,9 @@ info-page:
 canvas:
   canvas: Plátno
   robotic: Robotika
+  image:
+    download: Stiahnuť obrázok
+    antialiasing: Antialiasing
 
 tutorial:
   draganddrop: Presunúť do editora

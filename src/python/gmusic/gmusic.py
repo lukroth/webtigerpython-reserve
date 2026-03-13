@@ -89,7 +89,13 @@ def playTone(frequency: str | List[str] | List[float] | List[int] | List[Tuple[s
         tones = [(str(frequency), duration)]
     elif (isinstance(frequency, List)):
         if (all(isinstance(f, str) for f in frequency)):
-            tones = [(f, duration) for f in frequency]
+            tones = []
+            for f in frequency:
+                if _validateFrequency(f):
+                    tones.append((f, duration))
+                elif re.match('^[A-Ha-h]', f) or re.search(r"['#b,]", f):
+                    f = _handleGermanNotation(f)
+                    tones.append((f, duration))
         elif (all(isinstance(f, Tuple) for f in frequency)):
             # Durations are converted into seconds
             if (all(isinstance(f, float) or isinstance(f, int) for f in t) for t in frequency):

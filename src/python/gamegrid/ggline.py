@@ -1,10 +1,13 @@
 import math
+from typing import List, Optional, Tuple, Union
+
 import pygame
 from pygame import Rect
-from typing import List, Tuple, Union, Optional
+
+from . import ggcircle
+from .ggtypechecking import gg_isinstance as isinstance
+from .ggtypechecking import register_type
 from .ggvector import GGVector
-from .ggcircle import GGCircle
-from .ggtypechecking import register_type, gg_isinstance as isinstance
 
 """
 Class representing a line segment. Start and endpoint are given by a GGVector.
@@ -166,7 +169,7 @@ class GGLine:
                     return True
             return False
 
-        elif len(args) == 1 and isinstance(args[0], GGCircle):
+        elif len(args) == 1 and isinstance(args[0], ggcircle.GGCircle):
             # Returns true if the current line intersects with the given circle
             circle = args[0]
             # Translate start point to CS origin and end point is on x-axis

@@ -3,7 +3,6 @@ import { nextTick } from "process";
 import {
   computed,
   ComputedRef,
-  reactive,
   ref,
   Ref,
   watch,
@@ -23,7 +22,13 @@ import {
   WebEduPyLink,
 } from "./utils";
 
-export type executionState = "deferred" | "init" | "idle" | "running" | "debug";
+export type executionState =
+  | "deferred"
+  | "init"
+  | "idle"
+  | "reload"
+  | "running"
+  | "debug";
 export type analyticsConsent = "accepted" | "denied" | "unknown";
 const errorOutputList = ["TigerPython", "FriendlyTraceback"];
 
@@ -123,7 +128,30 @@ export const appStateStore = defineStore("appStateStore", () => {
     darkMode.value = localStorage.getItem("darkMode") == "true";
   }
 
-  const layout: Array<string | Object | Array<any>> = reactive([]);
+  // internal ref for layout
+  const layoutRef = ref<Array<string | Record<string, any> | any[]>>([]);
+
+  // computed with getter/setter like darkMode
+  const layout = computed({
+    get: () => layoutRef.value,
+    set: (val: Array<string | Record<string, any> | any[]>) => {
+      console.log(val);
+      nextTick(() => Object.assign(layoutRef.value, val));
+      sessionStorage.setItem("layout", JSON.stringify(val));
+    },
+  });
+
+  // initialize from sessionStorage if exists
+  const storedLayout = sessionStorage.getItem("layout");
+  if (storedLayout) {
+    try {
+      layout.value = JSON.parse(storedLayout);
+    } catch {
+      layout.value = ["Editor", ["Canvas", "Console"]];
+    }
+  } else {
+    layout.value = ["Editor", ["Canvas", "Console"]];
+  }
   const hideTopBar = ref(false);
 
   // sizes of the different windows in the UI
@@ -197,8 +225,8 @@ export const appStateStore = defineStore("appStateStore", () => {
           break;
         case "layout":
           checkValidityConfigLayout(value);
-          layout.length = 0;
-          nextTick(() => Object.assign(layout, value));
+          layout.value.length = 0;
+          layout.value = value;
           break;
         case "hide_topbar":
         case "full_screen":
@@ -277,7 +305,7 @@ export const appStateStore = defineStore("appStateStore", () => {
     config.lang = i18n.global.locale.value;
     config.error_messages = JSON.parse(JSON.stringify(errorOutputRef.value));
     config.dark_mode = darkMode.value;
-    config.layout = JSON.parse(JSON.stringify(layout));
+    config.layout = JSON.parse(JSON.stringify(layout.value));
     config.device = deviceStore().currentDevice?.constructor.name || null;
     config.full_screen = hideTopBar.value;
     config.cascade_input = cascadeInput.value;

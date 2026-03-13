@@ -22,7 +22,7 @@ test.describe("Application", () => {
 
   test("nested_array_layout", async ({ page }) => {
     await WTPpage.goto(
-      '?Wload_python=false&layout=[["Console","Canvas",["Editor","Editor"]],"Editor"]',
+      '?load_python=false&layout=[["Console","Canvas",["Editor","Editor"]],"Editor"]',
     );
     await expect(WTPpage.page).toHaveScreenshot("nested_array_layout.png");
   });

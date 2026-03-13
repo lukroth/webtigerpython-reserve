@@ -1,12 +1,13 @@
 import { createWorkingDir, mountFS, syncFS } from "@/file_system/fs_worker";
 import pythonPackageUrl from "@/python/python_package.tar.gz?url";
+import { AudioWorkerAPI } from "@/sound/fakeAudioContext";
 import {
   borderFill,
   injectWorker,
   takeScreenshot,
 } from "@/ui/CanvasTabs/gpanel/gpanel";
-import * as PIXI from "@pixi/webworker";
 import * as Comlink from "comlink";
+import * as PIXI from "pixi.js";
 import { PyodideInterface } from "pyodide";
 import {
   loadPyodideAndPackage,
@@ -14,6 +15,8 @@ import {
   pyodideExpose,
   PyodideFatalErrorReloader,
 } from "pyodide-worker-runner";
+
+PIXI.DOMAdapter.set(PIXI.WebWorkerAdapter);
 
 let runner: any;
 let WTPSessionID: string;
@@ -97,7 +100,7 @@ async function initPyodideRunner(_WTPSessionID: string) {
   const start = Date.now();
   WTPSessionID = _WTPSessionID;
   await reloader.withPyodide(async (pyodide: PyodideInterface) => {
-    pyodide.registerJsModule("PIXI_WEB", { ...PIXI });
+    pyodide.registerJsModule("PIXI", { ...PIXI });
     pyodide.registerJsModule("gpanel_js", {
       borderFill,
       takeScreenshot,
@@ -153,12 +156,11 @@ const runCode = pyodideExpose(async function runCode(
       }
       await syncFS(pyodide, true);
     }
-    await pyodide.loadPackage("micropip");
     runner = pyodide.pyimport("runner");
     runner.set_callback(callback);
 
     //load packages if needed
-    await pyodide.loadPackagesFromImports(code, { checkIntegrity: false });
+    await pyodide.loadPackagesFromImports(code);
     if (code.includes("database1")) {
       await pyodide.loadPackage("sqlite3");
     }
@@ -173,4 +175,5 @@ Comlink.expose({
   runCode,
   initPyodideRunner,
   initCanvas,
+  AudioWorkerAPI,
 });

@@ -88,6 +88,9 @@ info-page:
 canvas:
   canvas: Zeichenfläche
   robotic: Robotik
+  image:
+    download: Bild herunterladen
+    antialiasing: Antialiasing
 
 tutorial:
   draganddrop: Ziehe Codebeispiel in den Editor

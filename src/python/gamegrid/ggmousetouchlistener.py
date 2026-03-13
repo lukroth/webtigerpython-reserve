@@ -1,7 +1,9 @@
 from abc import ABC
-from .ggtypechecking import register_type
+
+from java.awt import Point
+
 from .ggmouse import GGMouse
-from .ggpoint import Point
+from .ggtypechecking import register_type
 
 
 @register_type
