@@ -208,7 +208,12 @@ defaultrunner = WTPRunner()
 
 
 def set_callback(callback):
-    defaultrunner.set_callback(callback)
+    def callbackfunc(*args, **kwargs):
+        try:
+            return callback(*args, **kwargs)
+        except:
+            raise ValueError("Invalid argument for function")
+    defaultrunner.set_callback(callbackfunc)
     return
 
 

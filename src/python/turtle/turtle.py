@@ -54,27 +54,45 @@ def _dispatch_buffer():
         return defaultrunner.callback('turtle', data=turtleBufferTmp)
 
 
-def _add_action(command, args=None, id=None):
+# Object which will be replaced with None in _add_action / _return_action / _dispatch_return_action
+_sentinel = object()
+
+
+def _check_args(args):
+    """
+    This is for checking if a function is called with None. If functions are explicitly called with none, this leads to issues in
+    handleTurtle.ts because it cannot differentate between functions that are called without args or functions that are called with None
+    """
+    if args is None:
+        raise ValueError("Argument cannot be None")
+    if args is _sentinel:
+        args = None
+    return args
+
+
+def _add_action(command, args=_sentinel, id=None):
     '''
     Adds an action to the turtle buffer. the buffer is dispatched when a limit is reached.
     Normally buffersize is 1. However, for animations, this is needed for performance.
     '''
     global TURTLE_USED
+    args = _check_args(args)
     TURTLE_USED = True
     TURTLE_BUFFER.append([command, args, id])
     if len(TURTLE_BUFFER) >= BUFFER_SIZE:
         _dispatch_buffer()
 
 
-def _return_action(command, args=None, id=None):
+def _return_action(command, args=_sentinel, id=None):
     '''
     This is used to bypass dispatching the buffer update to query key or mouse events
     '''
+    args = _check_args(args)
     return defaultrunner.callback('turtle', data=[[command, args, id]])
 
 
-def _dispatch_return_action(command, args=None, id=None):
-    _dispatch_buffer()
+def _dispatch_return_action(command, args=_sentinel, id=None):
+    args = _check_args(args)
     TURTLE_BUFFER.append([command, args, id])
     turtleBufferTmp = TURTLE_BUFFER.copy()
     TURTLE_BUFFER.clear()

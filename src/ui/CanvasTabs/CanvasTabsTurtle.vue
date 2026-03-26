@@ -47,7 +47,6 @@ export default defineComponent({
     let handler: TurtlePixiHandler | null = null;
     function resizeCanvas() {
       const [x, y] = tabStore().size();
-      console.log(fixedSizeCanvas.value);
       if (!fixedSizeCanvas.value) {
         handler!.setCanvasSize(x, y);
       }

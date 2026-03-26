@@ -629,4 +629,35 @@ backward(200)
 80,60
 `);
   });
+
+  test("arg none", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from turtle import *
+
+forward(None)
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await WTPpage.checkOutput(`ERROR!
+  File "main.py", line 4, in <module>
+    forward(None)
+ValueError: Argument cannot be None
+`);
+  });
+  test("arg func", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from turtle import *
+
+forward(forward)
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await WTPpage.checkOutput(`ERROR!
+  File "main.py", line 4, in <module>
+    forward(forward)
+ValueError: Invalid argument for function
+`);
+  });
 });

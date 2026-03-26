@@ -73,3 +73,31 @@ trigger_deployment:
   trigger:
     project: prv-dkomm/projects/webtj-3/webtp-deployment
     branch: main
+
+publish_main:
+  stage: trigger_deployment
+  only: ["main"]
+  image: alpine:latest
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - apk add --no-cache git
+    - git config --global user.email "ci@example.com"
+    - git config --global user.name "CI Pipeline"
+    - git remote set-url origin "https://oauth2:${ACCESS_TOKEN_PRIVATE_REPO}@gitlab.inf.ethz.ch/prv-dkomm/projects/webtj-3/WebTJ-3.git"
+    - git fetch origin mirror-public
+    - git fetch origin main
+
+  script:
+    - git checkout -B mirror-public origin/mirror-public
+
+    # add the updates to current branch
+    - git restore -s origin/main .
+    - git config user.email "ci@gitlab.com"
+    - git config user.name "GitLab CI"
+    - git add .
+    - VERSION=$(grep '"version"' package.json | head -n1 | cut -d'"' -f4)
+    - git commit -m "Update to v${VERSION}"
+    - git push origin
+    - git remote add mirror https://oauth2:${ACCESS_TOKEN_PUBLIC_REPO}@gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core.git
+    - git push mirror HEAD:main --force

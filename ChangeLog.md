@@ -1,3 +1,8 @@
+Version 1.6.1
+
+- HOTFIX: Python execution does not hang anymore when turtle function are called with None
+- HOTFIX: Python execution does not hang anymore when callback is called with function
+
 Version 1.6.0
 
 - Add screensize() to turtle library

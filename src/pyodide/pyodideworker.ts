@@ -140,7 +140,7 @@ const runCode = pyodideExpose(async function runCode(
       handleInput(prompt);
     },
     other: (type: string, data: unknown) => {
-      handleMain(type, data);
+      handleMain(type, structuredClone(data));
       return extras.readMessage();
     },
   });
