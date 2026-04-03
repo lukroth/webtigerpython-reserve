@@ -211,8 +211,12 @@ def set_callback(callback):
     def callbackfunc(*args, **kwargs):
         try:
             return callback(*args, **kwargs)
-        except:
-            raise ValueError("Invalid argument for function")
+        except Exception as e:
+            # Throw this error if object or function is used as arg in a callback function
+            if e.name == "DataCloneError":
+                raise ValueError("Invalid type of argument for function")
+            else:
+                raise e
     defaultrunner.set_callback(callbackfunc)
     return
 

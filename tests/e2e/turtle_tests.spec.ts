@@ -657,7 +657,7 @@ forward(forward)
     await WTPpage.checkOutput(`ERROR!
   File "main.py", line 4, in <module>
     forward(forward)
-ValueError: Invalid argument for function
+ValueError: Invalid type of argument for function
 `);
   });
 });

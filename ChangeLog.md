@@ -1,3 +1,8 @@
+Version 1.6.2:
+
+- HOTFIX: fix freezing GUI when is used with following syntax repeat(4) :
+- HOTFIX: Do not raise Error when program is cancelled
+
 Version 1.6.1
 
 - HOTFIX: Python execution does not hang anymore when turtle function are called with None

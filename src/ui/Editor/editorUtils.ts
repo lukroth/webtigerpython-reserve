@@ -7,10 +7,7 @@ import { TPyParser } from "../../../lib/tpyparser/release/tigerpython-parser";
 
 let infiniteLoopRegex = /repeat *:/;
 let loopRegex = /repeat +(.*?) *:/;
-let numRegex = /repeat (.*?):/;
-
-let loopRegexNoBlank = /repeat\(.*?\) *:/;
-let numRegexNoBlank = /repeat\((.*?)\):/;
+let loopRegexNoBlank = /repeat\((.*?)\) *:/;
 
 export function processCode(code: string) {
   let processedCode = code;
@@ -25,7 +22,7 @@ export function processCode(code: string) {
     let instances = processedCode.match(loopRegex);
     if (instances) {
       let instance = instances[0];
-      let iterations = instance.match(numRegex);
+      let iterations = instance.match(loopRegex);
       if (iterations?.length) {
         processedCode = processedCode.replace(
           loopRegex,
@@ -39,7 +36,7 @@ export function processCode(code: string) {
     let instances = processedCode.match(loopRegexNoBlank);
     if (instances) {
       let instance = instances[0];
-      let iterations = instance.match(numRegexNoBlank);
+      let iterations = instance.match(loopRegexNoBlank);
       if (iterations?.length) {
         processedCode = processedCode.replace(
           loopRegexNoBlank,
