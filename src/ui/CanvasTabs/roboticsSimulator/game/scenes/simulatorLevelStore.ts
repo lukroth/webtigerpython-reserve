@@ -369,6 +369,7 @@ export const simulatorLevelStore = defineStore("simulatorLevelStore", () => {
         bigDrawnobjects: getBigDrwanObjects(),
         Blockobjects: getBlockObjects(),
         Wallobjects: getWallObjects(),
+        playgroundSize: getPlaygroundSize(),
       },
       filename,
     );

@@ -243,12 +243,13 @@ export class Mbrobot
    * @param state given by setMotor() of mbrobot library
    */
   setMotor(state: any): void {
-    {
-      this.wheelLeft.setWheelocity(1 - 2 * state.dirL, state.powerL);
-      this.wheelRight.setWheelocity(1 - 2 * state.dirR, state.powerR);
-    }
+    const speedBoost = 1.1;
+    this.wheelLeft.setWheelocity(1 - 2 * state.dirL, state.powerL * speedBoost);
+    this.wheelRight.setWheelocity(
+      1 - 2 * state.dirR,
+      state.powerR * speedBoost,
+    );
   }
-
   /**
    * gets distance form ultrasonic sensor
    * @returns adjusted distance returned by ultrasonic sensor

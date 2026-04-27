@@ -21,15 +21,7 @@ const config: Phaser.Types.Core.GameConfig = {
     default: "matter",
     matter: {
       gravity: { x: 0, y: 0 },
-      setBounds: {
-        x: 0,
-        y: 0,
-        thickness: 64,
-        left: true,
-        right: true,
-        top: true,
-        bottom: true,
-      },
+
       //set debug:true to see outlines of bodies and applied forces
       debug: false,
     },

@@ -190,6 +190,19 @@ export const appStateStore = defineStore("appStateStore", () => {
     ) as number[];
   }
 
+  const userTagRef: Ref<string | null> = ref(null);
+  if (localStorage.getItem("userTag")) {
+    userTagRef.value = localStorage.getItem("userTag");
+  }
+
+  const userTag = computed({
+    get: () => userTagRef.value,
+    set: (val: string) => {
+      userTagRef.value = val;
+      localStorage.setItem("userTag", val);
+    },
+  });
+
   /**
    * With this variable, you can turn of/on the TigerPythonParser implemented by Tobias Kohn. The TigerPythonParser gives valuable feedback to syntactically incorrect code,
    * however it also prevents the user from using some python functionality (e.g. f strings)
@@ -287,6 +300,9 @@ export const appStateStore = defineStore("appStateStore", () => {
             console.error("Breakpoints has to be of type Array<number>");
           }
           break;
+        case "tag":
+          userTag.value = value;
+          break;
         default:
           console.warn(key + " is not a valid config key");
       }
@@ -371,5 +387,6 @@ export const appStateStore = defineStore("appStateStore", () => {
     devToolsOpen,
     voiceMode,
     voiceRate,
+    userTag,
   };
 });

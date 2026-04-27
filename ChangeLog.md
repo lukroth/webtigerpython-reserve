@@ -1,3 +1,13 @@
+Version 1.6.4:
+
+- BUGFIX: Invisible box in the top left corner of the robotic simulator playground has been removed
+- BUGFIX: Speed of the mbrobots in the simulator has been adjusted to match real life ones more accurately
+- LOGGING: Log error messages if tag is specidied
+
+Version 1.6.3:
+
+- HOTFIX: Show error tooltip inside try/catch — silently skip when no editor in layout. (or iframe integration)
+
 Version 1.6.2:
 
 - HOTFIX: fix freezing GUI when is used with following syntax repeat(4) :

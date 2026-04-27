@@ -26,7 +26,7 @@ import {
   userInputStore,
   type InputDialogRetType,
 } from "@/ui/UserInput/userInputStore";
-import { getExecFlags, postToParent, sendErrorToDatabase } from "@/utils";
+import { getExecFlags, postToParent, sendCodeEventToDatabase } from "@/utils";
 import { i18n } from "../localisation/index";
 
 /**
@@ -160,7 +160,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
             msg: alertmsg,
           };
           toolTipStore().showError(err);
-          sendErrorToDatabase(jsonerr.name, false);
+          sendCodeEventToDatabase(true, jsonerr.name, false);
         } else {
           console.log(outputObj);
         }
@@ -336,6 +336,13 @@ export const pyodideStore = defineStore("pyodideStore", () => {
       }
       if (execState.value == "running") {
         execState.value = "idle";
+      }
+      // Send error message to api if tag is specified
+      if (
+        appStateStore().userTag &&
+        !consoleStore().output.includes(i18n.global.t("python-error.error"))
+      ) {
+        sendCodeEventToDatabase(false, "-", false);
       }
       postToParent("program_finished");
     });

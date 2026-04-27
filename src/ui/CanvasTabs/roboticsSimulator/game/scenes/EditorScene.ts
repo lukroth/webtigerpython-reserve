@@ -117,6 +117,7 @@ export class EditorScene
     );
 
     const worldBounds = [top, bottom, left, right];
+    this.matter.world.setBounds(0, 0, width, height);
     // Add a Background color
     const background = this.add.graphics();
     background.fillStyle(0xcfcfcf, 1);

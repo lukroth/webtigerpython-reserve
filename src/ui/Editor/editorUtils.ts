@@ -1,5 +1,5 @@
 import { i18n } from "@/localisation";
-import { postToParent, sendErrorToDatabase } from "@/utils";
+import { postToParent, sendCodeEventToDatabase } from "@/utils";
 import { consoleStore } from "../Console/consoleStore";
 import { toolTipStore } from "./extensions/codeErrorTooltipStore";
 //@ts-ignore
@@ -89,7 +89,7 @@ export function TPcheckErrors(
 
   if (TPyErr) {
     showTPyErr(code, TPyErr);
-    sendErrorToDatabase(TPyErr.code, true);
+    sendCodeEventToDatabase(true, TPyErr.code, true);
     return true;
   } else {
     return false;

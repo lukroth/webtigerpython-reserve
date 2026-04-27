@@ -78,13 +78,18 @@ export const toolTipStore = defineStore("toolTipStore", () => {
    * @param error an object containing line, offset and message of the error.
    */
   function showError(error: { line: number; offset: number; msg: string }) {
-    errRef.value = error;
-    // makes the Editor to Scroll to Error position
-    const { view, state } = storeToRefs(codeStore());
-    let pos =
-      view.value?.state.doc.line(errRef.value.line).from + errRef.value.offset;
-    let scrollto = EditorView.scrollIntoView(pos);
-    view.value?.dispatch({ effects: scrollto });
+    try {
+      errRef.value = error;
+      // makes the Editor to Scroll to Error position
+      const { view, state } = storeToRefs(codeStore());
+      let pos =
+        view.value?.state.doc.line(errRef.value.line).from +
+        errRef.value.offset;
+      let scrollto = EditorView.scrollIntoView(pos);
+      view.value?.dispatch({ effects: scrollto });
+    } catch (error) {
+      console.log("[Tooltip] unable to show error", error);
+    }
   }
 
   return { errorExtension: cursorTooltip, showError };

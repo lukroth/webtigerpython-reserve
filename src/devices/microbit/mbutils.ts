@@ -2,7 +2,7 @@ import { appStateStore } from "@/appStateStore";
 import { consoleStore } from "@/ui/Console/consoleStore";
 import { codeStore } from "@/ui/Editor/codeStore";
 import { toolTipStore } from "@/ui/Editor/extensions/codeErrorTooltipStore";
-import { sendErrorToDatabase } from "@/utils";
+import { sendCodeEventToDatabase } from "@/utils";
 
 let rawOutput = "";
 let errorSent = false;
@@ -101,7 +101,7 @@ export function parseMicroPythonOutput(output: string) {
     let error = findErrorInTraceback(filteredOutput);
     if (error && !errorSent) {
       errorSent = true;
-      sendErrorToDatabase(error.name, false);
+      sendCodeEventToDatabase(true, error.name, false);
       toolTipStore().showError(error);
     }
   } else {

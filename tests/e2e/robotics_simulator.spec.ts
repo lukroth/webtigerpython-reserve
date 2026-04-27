@@ -216,4 +216,29 @@ print("underglow test done")`,
       await page.waitForTimeout(2000);
     }
   });
+
+  test("mbrobots setSpeed", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await WTPpage.goto("?device=micro%3Abit");
+    await WTPpage.activateSimulator();
+    await WTPpage.awaitPyodideReady();
+    for (const lib of microbitLibraries) {
+      await WTPpage.updateEditorContent(
+        "from " +
+          lib +
+          ` import *
+          
+setSpeed(100)
+forward()
+delay(5000)
+stop()
+print("speed test done")`,
+      );
+
+      await page.waitForTimeout(2000);
+      await WTPpage.startSimulator();
+      await WTPpage.waitForOutput("speed test done");
+      expect(WTPpage.canvas).toHaveScreenshot(lib + "speed.png");
+    }
+  });
 });

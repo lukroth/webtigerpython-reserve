@@ -63,6 +63,15 @@ export class MbrobotPlusV3 extends MbrobotPlus {
     return data;
   }
 
+  override setMotor(state: any): void {
+    const speedBoost = 2.35;
+    this.wheelLeft.setWheelocity(1 - 2 * state.dirL, state.powerL * speedBoost);
+    this.wheelRight.setWheelocity(
+      1 - 2 * state.dirR,
+      state.powerR * speedBoost,
+    );
+  }
+
   override setLed(led: number, onoff: number) {
     if (led == 0) {
       this.glowlightLeft.setLed(onoff);
