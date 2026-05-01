@@ -27,6 +27,7 @@ import {
   type InputDialogRetType,
 } from "@/ui/UserInput/userInputStore";
 import { getExecFlags, postToParent, sendCodeEventToDatabase } from "@/utils";
+import { SyncClient } from "comsync";
 import { i18n } from "../localisation/index";
 
 /**
@@ -36,7 +37,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
   // Text output that is loaded and displayed in the UI
 
   let pyodideWorker: Worker;
-  let taskClient: any;
+  let taskClient: SyncClient;
   let taskClientRef = ref();
   let comlinkWrapper: Comlink.Remote<any>;
   let channel = makeChannel();
@@ -250,7 +251,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
         newTab.title = title;
         const canvas = newTab.canvas!;
 
-        injectCanvasStore(canvas, pyodideWorker);
+        injectCanvasStore(canvas, taskClientRef);
         let offscreenCanvas = canvas.transferControlToOffscreen();
         comlinkWrapper.initCanvas(
           Comlink.transfer(offscreenCanvas, [offscreenCanvas]),
@@ -402,7 +403,12 @@ export const pyodideStore = defineStore("pyodideStore", () => {
    */
   async function abortPyodide() {
     const { execState } = storeToRefs(appStateStore());
-    highlightLine(-1);
+    // this lead to codemirror errors. temporary fix
+    try {
+      highlightLine(-1);
+    } catch (error) {
+      console.error(error);
+    }
 
     if (execState.value == "debug") {
       execState.value = "running";

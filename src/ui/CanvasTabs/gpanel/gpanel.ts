@@ -1,6 +1,8 @@
 import { codeToKeyCodeMapping } from "@/keyBoardState";
+import { SyncClient } from "comsync";
 import * as PIXI from "pixi.js";
 import { PyodideInterface } from "pyodide";
+import { Ref } from "vue";
 
 /**
  * To be called inside the main worker thread to set up the required
@@ -9,7 +11,11 @@ import { PyodideInterface } from "pyodide";
  * to calculate the mouse coordinates on the canvas.
  * @param worker The worker on which the GPanel code is executed.
  */
-export function injectStore(canvas: HTMLCanvasElement, worker: Worker) {
+let hooked_window_events = false;
+export function injectStore(
+  canvas: HTMLCanvasElement,
+  syncClientRef: Ref<SyncClient>,
+) {
   const events: (keyof WindowEventMap)[] = [
     "keydown",
     "keyup",
@@ -42,7 +48,8 @@ export function injectStore(canvas: HTMLCanvasElement, worker: Worker) {
     "keyup",
     "keypress",
   ];
-  if (worker) {
+  if (syncClientRef.value.worker) {
+    // fresh listeners for every injection, assuming the canvas is freshly created as well. if this turns out to not be the case, we can add some logic to only add the listeners once and not on every injection
     events.forEach((v) => {
       switch (v) {
         case "pointerdown":
@@ -59,14 +66,14 @@ export function injectStore(canvas: HTMLCanvasElement, worker: Worker) {
             const y = (ev as MouseEvent).y - rect.top;
             const button = (ev as MouseEvent).button;
             if (x < 0 || y < 0) return; // ignore out of bounds
-            worker.postMessage({ type: v, x, y, button });
+            syncClientRef.value.worker.postMessage({ type: v, x, y, button });
           });
           break;
         case "keypress":
         case "keydown":
         case "keyup":
           canvas.addEventListener(v, (ev) =>
-            worker.postMessage({
+            syncClientRef.value.worker.postMessage({
               type: v,
               key: (ev as KeyboardEvent).key,
               keyCode: codeToKeyCodeMapping[(ev as KeyboardEvent).code],
@@ -83,40 +90,45 @@ export function injectStore(canvas: HTMLCanvasElement, worker: Worker) {
           if (typeof ev[key] === "object") continue;
           transferable_event[key] = ev[key];
         }
-        worker.postMessage({
+        syncClientRef.value.worker.postMessage({
           type: "forwarded_canvas_event",
           event_type: v,
           event_data: transferable_event,
         });
       });
     });
-    forwarded_window_events.forEach((v) => {
-      self.addEventListener(v, (ev: any) => {
-        let transferable_event: any = {};
-        for (let key in ev) {
-          if (typeof ev[key] === "function") continue;
-          if (typeof ev[key] === "object") continue;
-          transferable_event[key] = ev[key];
-        }
-        worker.postMessage({
-          type: "forwarded_window_event",
-          event_type: v,
-          event_data: transferable_event,
+    if (!hooked_window_events) {
+      //hook window events only  once to avoid duplicate events being forwarded if injectStore is called multiple times
+      forwarded_window_events.forEach((v) => {
+        if (hooked_window_events) return;
+        self.addEventListener(v, (ev: any) => {
+          let transferable_event: any = {};
+          for (let key in ev) {
+            if (typeof ev[key] === "function") continue;
+            if (typeof ev[key] === "object") continue;
+            transferable_event[key] = ev[key];
+          }
+          syncClientRef.value.worker.postMessage({
+            type: "forwarded_window_event",
+            event_type: v,
+            event_data: transferable_event,
+          });
         });
       });
-    });
 
-    //forward the canvas BoundingClientRect to the worker
-    function forwardCanvasBoundingClientRect() {
-      worker.postMessage({
-        type: "forwarded_canvas_bounding_client_rect",
-        bounding_client_rect: canvas.getBoundingClientRect(),
-      });
+      //forward the canvas BoundingClientRect to the worker
+      function forwardCanvasBoundingClientRect() {
+        syncClientRef.value.worker.postMessage({
+          type: "forwarded_canvas_bounding_client_rect",
+          bounding_client_rect: canvas.getBoundingClientRect(),
+        });
+      }
+      //every 100ms, forward the canvas bounding client rect to the worker for mouse coordinate calculation
+      //doing this only at (1) initialization (2) when the canvas moves (3) when a resize happens would be slightly cleaner,
+      //but it's unclear if it's worth the coding effort
+      setInterval(forwardCanvasBoundingClientRect, 100);
     }
-    //every 100ms, forward the canvas bounding client rect to the worker for mouse coordinate calculation
-    //doing this only at (1) initialization (2) when the canvas moves (3) when a resize happens would be slightly cleaner,
-    //but it's unclear if it's worth the coding effort
-    setInterval(forwardCanvasBoundingClientRect, 100);
+    hooked_window_events = true;
   }
 }
 
@@ -229,7 +241,6 @@ export function injectWorker(
     };
 
     let canvas_message_handler = (ev: MessageEvent) => {
-      //console.log("canvas_message_handler", ev.data.type);
       if (ev.data.type === "forwarded_canvas_event") {
         canvas_event_handler(ev);
       } else if (ev.data.type === "forwarded_window_event") {
@@ -237,11 +248,6 @@ export function injectWorker(
       } else if (ev.data.type === "forwarded_canvas_bounding_client_rect") {
         casted_canvas._bounding_client_rect = ev.data.bounding_client_rect;
       } else if (ev.data.type === "forwarded_canvas_resize") {
-        //console.log(
-        //  "received forwarded_canvas_resize",
-        //  ev.data.width,
-        //  ev.data.height,
-        //);
         casted_canvas.width = ev.data.width;
         casted_canvas.height = ev.data.height;
         fake_screen.availWidth = ev.data.width;
@@ -253,24 +259,6 @@ export function injectWorker(
     active_forwarded_canvas_event_listener = canvas_message_handler;
     self.addEventListener("message", canvas_message_handler);
 
-    //inject a fake mouse enter event after 5 seconds
-    //to trigger the Emscripten code
-    //setTimeout(() => {
-    //  const listener = casted_canvas.registered_event_listeners["mouseenter"];
-    //  if (listener) listener(
-    //    {
-    //      type: "mouseenter",
-    //      preventDefault: () => {},
-    //    });
-    //}, 1000);
-    //setTimeout(() => {
-    //  const listener = casted_canvas.registered_event_listeners["mousedown"];
-    //  if (listener) listener(
-    //    {
-    //      type: "mousedown",
-    //      preventDefault: () => {},
-    //    });
-    //}, 1100);
     casted_canvas.timestamp = timestamp;
     pyodideRef.canvas.setCanvas2D(casted_canvas as HTMLCanvasElement);
 
@@ -296,11 +284,9 @@ export function injectWorker(
       },
     };
     fake_screen.addEventListener = (...objs: any) => {
-      //console.log("fake_screen.addEventListener:", ...objs);
       return undefined;
     };
     fake_screen.removeEventListener = (...objs: any) => {
-      //console.log("fake_screen.removeEventListener:", ...objs);
       return undefined;
     };
     globalThis.screen = fake_screen as Screen;
@@ -311,12 +297,10 @@ export function injectWorker(
       listener: any,
       ...objs: any
     ) => {
-      //console.log("fake_window.addEventListener:", type, listener);
       casted_canvas.registered_event_listeners[type] = listener;
       return undefined;
     };
     fake_window.removeEventListener = (...objs: any) => {
-      //console.log("fake_window.removeEventListener:", ...objs);
       return undefined;
     };
     globalThis.window = fake_window;
@@ -380,7 +364,6 @@ export function injectWorker(
       listener: any,
       ...objs: any
     ) => {
-      //console.log("fake_document.addEventListener:", type, listener);
       casted_canvas.registered_event_listeners[type] = listener;
       return undefined;
     };
@@ -389,14 +372,9 @@ export function injectWorker(
       listener: any,
       ...objs: any
     ) => {
-      //console.log("fake_document.removeEventListener:", type, listener);
       return undefined;
     };
     globalThis.document = fake_document as Document;
-
-    //const tostring = (obj:any) => {return JSON.stringify(obj);};
-    //console.log(tostring(self));
-    //console.log(casted_canvas.keys);
   }
 }
 

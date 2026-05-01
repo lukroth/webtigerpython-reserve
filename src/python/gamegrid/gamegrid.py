@@ -249,6 +249,7 @@ class GameGrid:
         self.ggMouseListeners = []
         self.ggMouseEventMasks = []  # Masks for mouse events
         self.javaMouseListeners = []
+        self.resetListeners = []
 
         # Game state
         self.isGameThreadRunning = True
@@ -1003,6 +1004,12 @@ class GameGrid:
             if self.isRunning:
                 self.doPause()
 
+            for listener in self.resetListeners:
+                if hasattr(listener, 'reset'):
+                    listener.reset()
+                else:
+                    listener()
+
             for i in self.actOrder:
                 scene = self.sceneList[i]
                 for actor in scene:
@@ -1049,23 +1056,19 @@ class GameGrid:
         type2 = a2.getCurrentCollisionType(id2)
 
         if type1 == CollisionType.CIRCLE and type2 == CollisionType.CIRCLE:
+            assert circle1 is not None and circle2 is not None
             return circle1.isIntersecting(circle2)
 
         if type1 == CollisionType.CIRCLE and type2 == CollisionType.RECTANGLE:
-            if a2.isRotatable():
-                return circle1.isIntersecting(rect2)
-            else:
-                r2 = rect2.getAWTRectangle()
-                return circle1.isIntersecting(r2)
+            assert circle1 is not None
+            return circle1.isIntersecting(rect2)
 
         if type1 == CollisionType.RECTANGLE and type2 == CollisionType.CIRCLE:
-            if a1.isRotatable():
-                return circle2.isIntersecting(rect1)
-            else:
-                r1 = rect1.getAWTRectangle()
-                return circle2.isIntersecting(r1)
+            assert circle2 is not None
+            return circle2.isIntersecting(rect1)
 
         if type1 == CollisionType.RECTANGLE and type2 == CollisionType.RECTANGLE:
+            assert rect1 is not None and rect2 is not None
             if a1.isRotatable() or a2.isRotatable():  # use advanced collision detection (SAT)
                 # For better efficiency we check first if the rectangles are far away
                 circumradius1 = rect1.getCircumradius()
@@ -1080,20 +1083,23 @@ class GameGrid:
                 else:
                     return rect1.isIntersecting(rect2)
             else:  # Use standard collision detection with java.awt.Rectangle
-                r1 = rect1.getAWTRectangle()
-                r2 = rect2.getAWTRectangle()
-                return r1.intersects(r2)
+                assert rect1 is not None and rect2 is not None
+                return rect1.isIntersecting(rect2)
 
         if type1 == CollisionType.RECTANGLE and type2 == CollisionType.SPOT:
+            assert rect1 is not None and spot2 is not None
             return rect1.isIntersecting(spot2, a1.isRotatable())
 
         if type1 == CollisionType.SPOT and type2 == CollisionType.RECTANGLE:
+            assert rect2 is not None and spot1 is not None
             return rect2.isIntersecting(spot1, a2.isRotatable())
 
         if type1 == CollisionType.CIRCLE and type2 == CollisionType.SPOT:
+            assert circle1 is not None and spot2 is not None
             return circle1.isIntersecting(spot2)
 
         if type1 == CollisionType.SPOT and type2 == CollisionType.CIRCLE:
+            assert circle2 is not None and spot1 is not None
             return circle2.isIntersecting(spot1)
 
         if type1 == CollisionType.SPOT and type2 == CollisionType.SPOT:
@@ -1102,57 +1108,74 @@ class GameGrid:
             return c1.isIntersecting(c2)
 
         if type1 == CollisionType.SPOT and type2 == CollisionType.IMAGE:
+            currentImage2 = a2.getCurrentImage(id2)
+            assert spot1 is not None and currentImage2 is not None
             return spot1.isIntersecting(
                 a2.getCurrentImageCenter(
                     id2), a2.getCurrentImageDirection(id2),
-                a2.getCurrentImage(id2), a2.isRotatable())
+                currentImage2, a2.isRotatable())
 
         if type1 == CollisionType.IMAGE and type2 == CollisionType.SPOT:
+            currentImage1 = a1.getCurrentImage(id1)
+            assert spot2 is not None and currentImage1 is not None
             return spot2.isIntersecting(
                 a1.getCurrentImageCenter(
                     id1), a1.getCurrentImageDirection(id1),
-                a1.getCurrentImage(id1), a1.isRotatable())
+                currentImage1, a1.isRotatable())
 
         if type1 == CollisionType.CIRCLE and type2 == CollisionType.IMAGE:
+            currentImage2 = a2.getCurrentImage(id2)
+            assert circle1 is not None and currentImage2 is not None
             return circle1.isIntersecting(
                 a2.getCurrentImageCenter(
                     id2), a2.getCurrentImageDirection(id2),
-                a2.getCurrentImage(id2), a2.isRotatable())
+                currentImage2, a2.isRotatable())
 
         if type1 == CollisionType.IMAGE and type2 == CollisionType.CIRCLE:
+            currentImage1 = a1.getCurrentImage(id1)
+            assert circle2 is not None and currentImage1 is not None
             return circle2.isIntersecting(
                 a1.getCurrentImageCenter(
                     id1), a1.getCurrentImageDirection(id1),
-                a1.getCurrentImage(id1), a1.isRotatable())
+                currentImage1, a1.isRotatable())
 
         if type1 == CollisionType.RECTANGLE and type2 == CollisionType.LINE:
+            assert rect1 is not None and line2 is not None
             return rect1.isIntersecting(line2)
 
         if type1 == CollisionType.LINE and type2 == CollisionType.RECTANGLE:
+            assert rect2 is not None and line1 is not None
             return rect2.isIntersecting(line1)
 
         if type1 == CollisionType.CIRCLE and type2 == CollisionType.LINE:
+            assert line2 is not None and circle1 is not None
             return line2.isIntersecting(circle1)
 
         if type1 == CollisionType.LINE and type2 == CollisionType.CIRCLE:
+            assert line1 is not None and circle2 is not None
             return line1.isIntersecting(circle2)
 
         if type1 == CollisionType.LINE and type2 == CollisionType.LINE:
+            assert line1 is not None and line2 is not None
             return line1.isIntersecting(line2)
 
         if type1 == CollisionType.LINE and type2 == CollisionType.SPOT:
+            assert line1 is not None and spot2 is not None
             return line1.isIntersecting(spot2, 1E-6)
 
         if type1 == CollisionType.SPOT and type2 == CollisionType.LINE:
+            assert line2 is not None and spot1 is not None
             return line2.isIntersecting(spot1, 1E-6)
 
         if type1 == CollisionType.LINE and type2 == CollisionType.IMAGE:
+            assert line1 is not None and a2.getCurrentImage(id2) is not None
             return line1.isIntersecting(
                 a2.getCurrentImageCenter(
                     id2), a2.getCurrentImageDirection(id2),
                 a2.getCurrentImage(id2), a2.isRotatable())
 
         if type1 == CollisionType.IMAGE and type2 == CollisionType.LINE:
+            assert line2 is not None and a1.getCurrentImage(id1) is not None
             return line2.isIntersecting(
                 a1.getCurrentImageCenter(
                     id1), a1.getCurrentImageDirection(id1),
@@ -1690,6 +1713,10 @@ class GameGrid:
         """Register an act listener"""
         self.actListeners.append(listener)
 
+    def createTileMap(self, nbHorzTiles:int, nbVertTiles:int, tileWidth:int, tileHeight:int):
+        """Create a tile map with the given dimensions."""
+        raise NotImplementedError("Tile map functionality is not implemented yet.")
+
     def addNavigationListener(self, listener):
         """Register a navigation listener"""
         if hasattr(self, 'frame'):
@@ -1723,8 +1750,7 @@ class GameGrid:
 
     def addResetListener(self, listener):
         """Register a reset listener"""
-        if hasattr(self, 'frame'):
-            self.resetListeners.append(listener)
+        self.resetListeners.append(listener)
 
     def addExitListener(self, listener):
         """Register an exit listener"""
@@ -1785,9 +1811,6 @@ class GameGrid:
         """Get the modifier text of the last key press"""
         return self.keyModifiersText
 
-    def getNumberOfActors(self):
-        """Get total number of actors"""
-        return len(self.getActors())
 
     def getNumberOfActorsAt(self, location, clazz=None):
         """Get number of actors at location"""
@@ -1920,7 +1943,10 @@ class GameGrid:
 
     def isUndecorated(self):
         """Check if window is undecorated"""
-        return pygame.display.get_surface().get_flags() & pygame.NOFRAME
+        surf = pygame.display.get_surface()
+        if surf is None:
+            return False
+        return surf.get_flags() & pygame.NOFRAME
 
     def addStatusBar(self, height):
         """Add status bar to window"""
@@ -2077,16 +2103,11 @@ class GameGrid:
 
         # CIRCLE vs RECTANGLE
         if type1 == CollisionType.CIRCLE and type2 == CollisionType.RECTANGLE:
-            r2 = rect2.getAWTRectangle()
-            return circle1.isIntersecting(r2)
+            return circle1.isIntersecting(rect2)
 
         # RECTANGLE vs CIRCLE
         if type1 == CollisionType.RECTANGLE and type2 == CollisionType.CIRCLE:
-            if a.isRotatable():
-                return circle2.isIntersecting(rect1)
-            else:
-                r1 = rect1.getAWTRectangle()
-                return circle2.isIntersecting(r1)
+            return circle2.isIntersecting(rect1)
 
         # RECTANGLE vs RECTANGLE
         if type1 == CollisionType.RECTANGLE and type2 == CollisionType.RECTANGLE:
@@ -2101,10 +2122,9 @@ class GameGrid:
                     return False
                 else:
                     return rect1.isIntersecting(rect2)
-            else:  # Use standard collision detection with Rectangle
-                r1 = rect1.getAWTRectangle()
-                r2 = rect2.getAWTRectangle()
-                return r1.intersects(r2)
+            else:
+                return rect1.isIntersecting(rect2)
+
 
         # Add other collision checks as needed...
         return False

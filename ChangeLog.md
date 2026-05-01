@@ -1,3 +1,13 @@
+Version 1.6.6
+
+- BUGFIX forwarding events to worker on pyodide reload
+
+Version 1.6.5:
+
+- BUGFIX: Filtering is_async in traceback cleaning
+- BUGFIX: Collisions between rectangles not working
+- BUGFIX: Duplicate key down events when restating pygame program
+
 Version 1.6.4:
 
 - BUGFIX: Invisible box in the top left corner of the robotic simulator playground has been removed

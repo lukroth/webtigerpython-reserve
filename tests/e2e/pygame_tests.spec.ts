@@ -231,4 +231,60 @@ sys.exit()
 AttributeError: module 'pygame' has no attribute 'even'. Did you mean: 'event'?
 `);
   });
+  test("pygame event registered", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+import pygame
+import sys
+
+pygame.init()
+screen = pygame.display.set_mode((800, 600))
+pygame.display.set_caption("Key State Tracker")
+clock = pygame.time.Clock()
+
+keys_pressed = set()
+
+running = True
+print('ready')
+while running:
+    clock.tick(60)
+    
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        elif event.type == pygame.KEYDOWN:
+            key_name = pygame.key.name(event.key)
+            keys_pressed.add(key_name)
+            print(f"Key pressed: {key_name}")
+            print(f"Currently held: {keys_pressed}")
+        elif event.type == pygame.KEYUP:
+            key_name = pygame.key.name(event.key)
+            keys_pressed.discard(key_name)
+            print(f"Key released: {key_name}")
+            print(f"Currently held: {keys_pressed}")
+    
+    screen.fill((255, 255, 255))
+    pygame.display.flip()
+
+pygame.quit()
+sys.exit()
+  `);
+    async function testKeyPress() {
+      await WTPpage.runCode();
+      await WTPpage.checkOutputContains("ready");
+      await page.keyboard.press("x");
+      await WTPpage.checkOutputContains(`
+      Key pressed: x
+Currently held: {'x'}
+Key released: x
+Currently held: set()
+`);
+    }
+    await testKeyPress();
+    await WTPpage.abortButton.click();
+    await WTPpage.awaitPyodideReady();
+    await testKeyPress();
+    await page.getByTestId("pygameQuitButton").click();
+    await testKeyPress();
+  });
 });

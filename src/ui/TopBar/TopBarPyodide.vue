@@ -56,6 +56,7 @@
     color="error"
     icon
     :disabled="['init', 'reload'].includes(execState)"
+    data-testid="abortButton"
   >
     <v-icon size="x-large">mdi-stop</v-icon>
     <v-tooltip activator="parent" location="bottom"

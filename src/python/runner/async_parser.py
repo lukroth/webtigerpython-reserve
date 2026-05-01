@@ -374,11 +374,12 @@ class Asyncifier():
         Takes a piece of code as a string and cleans out any references
         to `await is_async` and patched async function calls calls. Used for cleaning out traceback errors.
         """
+        # First rule: Replace await is_async(f, arg1, arg2) with f(arg1, arg2)
         optional_async_function_prefix_pattern = r"(?:" + \
             self.async_function_prefix + r"_)?"
         pattern = r"\(await " + self.is_async_name + r"\s*\(" + \
             optional_async_function_prefix_pattern + \
-            r"\(?([\w\.]+)\)?(, \(?.+\)?)*\)\)"
+            r"([\w\.]+)(, .+)*\)\)"
         old_content = ""  # iterate to a fixed point
         while old_content != content:
             old_content = content
@@ -401,27 +402,28 @@ class Asyncifier():
                     args = args.lstrip(", ")
                     content = content.replace(before, f"{func}({args})")
 
-        # remove patched async function definitions
+        # Second Rule: Replace async function definitions like `async def async_foo` with `def foo`
         pattern = r"async def " + self.async_function_prefix + r"_(\w+)"
 
         def remove_async_function_def(match):
             return f"def {match.group(1)}"
         content, _ = re.subn(pattern, remove_async_function_def, content)
 
-        # remove any standalone references to patched async functions
+        # Third Rule: Remove any standalone references to patched async functions, e.g. in the what part of the traceback. Replaces `async_foo` with `foo`
         pattern = self.async_function_prefix + r"_(\w+)"
 
         def remove_async_prefix(match):
             return match.group(1)
         content, _ = re.subn(pattern, remove_async_prefix, content)
 
-        # remove calls to is_async function
-        pattern = r'  File ".*?", line \d+, in is_async\n\s+.*?\n'
+
+        # Fourth Rule: Remove any lines in the is_async stack frame
+        pattern = r'  File ".*?", line \d+, in is_async\n\s+.*?(?:\n|\Z)'
 
         def remove_file_line_pattern(text):
-            return re.sub(pattern, '', text)
+            return re.subn(pattern, '', text)
 
-        content = remove_file_line_pattern(content)
+        content, _ = remove_file_line_pattern(content)
 
         return content
 

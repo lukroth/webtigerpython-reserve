@@ -184,6 +184,88 @@ NameError: name 'fillRrectangle' is not defined. Did you mean: 'fillRectangle'?
 `);
   });
 
+  test("gpanel error2", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`from gpanel import *
+
+def whatever():
+    makeGPanel(-20, 20, -20, 20)
+    
+    setColor("blue")
+    w = 36
+    y = 0
+    repeat 9:
+        pos(0, y)
+        fillRrectangle(w, 2)
+        w = w - 4
+        y = y + 2
+
+whatever()
+        `);
+    await WTPpage.runCode();
+    await WTPpage.checkOutputContains(`ERROR!
+  File "main.py", line 15, in <module>
+    whatever()
+  File "main.py", line 11, in whatever
+    fillRrectangle(w, 2)
+NameError: name 'fillRrectangle' is not defined. Did you mean: 'fillRectangle'?
+`);
+  });
+
+  test("gpanel error3", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`from gpanel import *
+
+def whatever():
+    makeGPanel(-20, 20, -20, 20)
+    
+    setColor("blue")
+    w = 36
+    y = 0
+    repeat 9:
+        pos(0, y)
+        fillRrectangle(w, 2)
+        w = w - 4
+        y = y + 2
+
+whatever()
+        `);
+    await WTPpage.runCode();
+    await WTPpage.checkOutputContains(`ERROR!
+  File "main.py", line 15, in <module>
+    whatever()
+  File "main.py", line 11, in whatever
+    fillRrectangle(w, 2)
+NameError: name 'fillRrectangle' is not defined. Did you mean: 'fillRectangle'?
+`);
+  });
+
+  test("gpanel error4", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`from gpanel import *
+
+def whatever(a):
+    makeGPanel(-20, 20, -20, 20)
+    
+    setColor("blue")
+    w = 36
+    y = 0
+    repeat 9:
+        pos(0, y)
+        fillRrectangle(w, 2)
+        w = w - 4
+        y = y + 2
+
+whatever("error", "aadg")
+        `);
+    await WTPpage.runCode();
+    await WTPpage.checkOutputContains(`ERROR!
+  File "main.py", line 15, in <module>
+    whatever("error", "aadg")
+
+TypeError: whatever() takes 1 positional argument but 2 were given`);
+  });
+
   test("drawgrid with 2 args", async ({ page }) => {
     await WTPpage.awaitPyodideReady();
     await WTPpage.updateEditorContent(`

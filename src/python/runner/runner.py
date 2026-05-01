@@ -20,8 +20,8 @@ from TigerPython import (addTPInputFunctions, addTPListFunctions,
                          addTPTypeChecks)
 
 from .async_parser import Asyncifier, request_stop, reset_stop
-from .overrides import (patch_bytesio, patch_matplotlib, patch_pygame,
-                        patch_pygame_example, patch_sqlite3, patch_pil,
+from .overrides import (patch_bytesio, patch_matplotlib, patch_pil,
+                        patch_pygame, patch_pygame_example, patch_sqlite3,
                         pygame_example_list)
 
 asyncifier = None
@@ -148,8 +148,9 @@ class WTPRunner(PyodideRunner):
         if 'gpanel' in self.imports or 'pygame' in self.imports or 'gamegrid' in self.imports:
             # All errors are shifted due to the code patching by async_parser
             lineno = str(asyncifier.get_original_line_number(int(lineno)))
-
             where = asyncifier.replace_is_async_string(where)
+            what = asyncifier.replace_is_async_string(what)
+            why = asyncifier.replace_is_async_string(why)
             tb = asyncifier.replace_is_async_string(tb)
 
             program_path = "main.py"
@@ -158,6 +159,8 @@ class WTPRunner(PyodideRunner):
             def replace_line_number(match):
                 return f'File "{program_path}", line {asyncifier.get_original_line_number(int(match.group(1)))}'
             where, _ = re.subn(pattern, replace_line_number, where)
+            what, _ = re.subn(pattern, replace_line_number, what)
+            why, _ = re.subn(pattern, replace_line_number, why)
             tb, _ = re.subn(pattern, replace_line_number, tb)
 
         # Format for callback

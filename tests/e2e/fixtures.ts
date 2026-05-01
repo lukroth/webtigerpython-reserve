@@ -24,6 +24,7 @@ export class WTPPage {
     this.settingsButton = page.getByTestId("settingsButton");
     this.shareButton = page.getByTestId("shareButton");
     this.canvas = page.getByTestId("canvas");
+    this.abortButton = page.getByTestId("abortButton");
   }
 
   async settings() {
