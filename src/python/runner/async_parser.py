@@ -5,7 +5,6 @@ import inspect
 import os
 import random
 import re
-import signal
 import string
 import time
 import traceback

@@ -328,4 +328,32 @@ drawPanelGrid(p1, 0, 50, 0, 1.0, "pink")
     await WTPpage.execDone();
     await expect(WTPpage.canvas).toHaveScreenshot("drawpanelgrid.png");
   });
+
+  test("no moving dots test", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gpanel import *
+
+def randomDot(x, y):
+    if x * x + y * y < 10000:
+        setColor("red")
+    else:
+        setColor("green")
+    pos(x, y)            
+    fillCircle(0.5)
+    
+makeGPanel(-100, 100, -100, 100)
+
+x = -100
+while x <= 100:
+    y = -100
+    while y <= 100:
+        randomDot(x, y)
+        y = y + 1
+    x = x + 1
+        `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("noMovingDots.png");
+  });
 });

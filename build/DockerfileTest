@@ -7,9 +7,9 @@ ARG CI_DOT_ENV
 ENV CI_DOT_ENV=${CI_DOT_ENV}
 ARG VANILLA_PYTHON
 ENV VANILLA_PYTHON=${VANILLA_PYTHON}
+ENV CI=true
 RUN echo -n "${CI_DOT_ENV}" | base64 -d > /app/.env
 RUN echo "VITE_VANILLA_PYTHON=${VANILLA_PYTHON}" >> /app/.env
-RUN cat /app/.env
 
 RUN apt-get update && \
   apt-get install --no-install-recommends -y \
@@ -18,11 +18,6 @@ RUN apt-get update && \
   python3-pip \
   python3-venv \
   python-is-python3
-
-
-RUN python -m venv /opt/venv
-# Enable venv
-ENV PATH="/opt/venv/bin:$PATH"
 
 # a few environment variables to make NPM installs easier
 # good colors for most applications

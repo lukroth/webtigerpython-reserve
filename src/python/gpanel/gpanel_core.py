@@ -290,6 +290,13 @@ class GPanel:
         active_proxies.append(proxy)
         js.addEventListener("message", proxy)
 
+    def increase_object_count(self):
+        """
+        Increses number of graphics, without flattening, 
+        since flattening can only be done in an async manner.
+        """
+        self.graphicsAdded += 1
+
     async def render(self):
         """
         Keeps count of the amount of drawings that have been executed.
@@ -342,6 +349,14 @@ class GPanel:
         origin has been flipped with `ymax < ymin` when using `makeGPanel`
         or `window`.
         """
+        import pyodide_js
+        canvas = pyodide_js.canvas.getCanvas2D()
+        rect = canvas.getBoundingClientRect()
+        scale_x = canvas.width / rect.width
+        scale_y = canvas.height / rect.height
+        x = x * scale_x
+        y = y * scale_y
+        
         x_scale = self.xmax - self.xmin
         y_scale = self.ymax - self.ymin
         x_new = self.xmin + x_scale * x / self.winWidth
@@ -359,6 +374,8 @@ class GPanel:
         await asyncio.sleep(ASYNCIO_SLEEP_TIME)
         texture = gpanel_js.takeScreenshot(self._app)
         sprite = PIXI.Sprite.new(texture)
+        sprite.x = -1
+        sprite.y = -1
         self._app.stage.removeChildren()
         self.graphics.clear()
         self._app.stage.addChild(self.bgGraphics)
@@ -544,7 +561,6 @@ class GPanel:
         else:
             graphics.stroke(
                 width=self.lineWidth, color=self.color.value, alpha=self.color.alpha)
-        self.render()
         return graphics
 
     def __bezierArc(
@@ -692,7 +708,8 @@ class GPanel:
         """
         x, y = self.__convertCoordsToPixiJS(x, y)
         x, y = int(x), int(y)
-        self._app.render()  # important for the correct pixels to be extracted
+        # important for the correct pixels to be extracted
+        self._app.renderer.render(self._app.stage)
         pixels = self._app.renderer.extract.pixels(self._app.stage).pixels
         pixels = pixels.to_py()
         index = 4 * (x + y * self.winWidth)

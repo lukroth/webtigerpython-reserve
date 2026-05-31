@@ -1,6 +1,14 @@
+Version 1.7.0
+
+- CHANGE: setLED, setRGB and posRGB are now consistent across the mbrobot libraries
+- BUGFIX: GPanel dots are accurate when using the onMousePressed function
+- BUGFIX: GPanel dots no longer move after a certain threshold of drawing operations because flatten() does not slightly move the canvas to the right anymore
+- BUGFIX: Turtle get_pixel_color issue with background color
+- BUGFIX: GPanel does not anymore throw a warning when a rectangle is rendered
+
 Version 1.6.6
 
-- BUGFIX forwarding events to worker on pyodide reload
+- BUGFIX: forwarding events to worker on pyodide reload
 
 Version 1.6.5:
 

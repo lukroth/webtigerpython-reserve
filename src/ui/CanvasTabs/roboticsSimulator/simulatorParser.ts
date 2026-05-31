@@ -173,6 +173,15 @@ export function parseForMcQueenPlusV3(code: string): string {
       randomParseString +
       'setUnderGlowRGB:" + str(-1) + ":" + str($1) + ":" + str($2) + ":" + str($3)) ',
   );
+
+  //posRGB
+  code = code.replaceAll(
+    /_g\d+\[(.*?)\]=(.*?),(.*?),(.*?)(?=[;\n])/g,
+    'print("' +
+      randomParseString +
+      'setUnderGlowRGB:" + str($1) + ":" + str($2) + ":" + str($3) + ":" + str($4)) ',
+  );
+
   //clearRGB
   code = code.replaceAll(
     /_g\d+.clear\(\)/g,
@@ -200,8 +209,13 @@ export function parseForMcQueenPlusV3(code: string): string {
   );
 
   code = code.replace(
-    /(?<=def setLED\((.*)\):).*/g,
-    'print("' + randomParseString + 'setLED:" + str($1))',
+    /(?<=def setLED\((.*),(.*)=None\):).*/g,
+    'print("' +
+      randomParseString +
+      'setLEDLeft:" + str($1)) ; ' +
+      'print("' +
+      randomParseString +
+      'setLEDRight:" + str($2 if $2 is not None else $1))',
   );
   return code;
 }

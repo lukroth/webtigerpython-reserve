@@ -130,7 +130,7 @@ def async_render(f):
     def _fn(*args, **kwargs):
         res = f(*args, **kwargs)
         if _p:
-            _p.render()
+            _p.increase_object_count()
         return res
 
     async def _async_fn(*args, **kwargs):
@@ -369,7 +369,7 @@ def drawGrid(*args):
     isGPanelValid()
     if len(args) == 2:
         __validateNumbers(*args)
-        _p.drawGrid(args[0], args[1], 10, 10, 10 ,10)
+        _p.drawGrid(args[0], args[1], 10, 10, 10, 10)
     elif len(args) == 3:
         __validateNumbers(*args[:2])
         color = args[2] if type(args[2]) == Color else makeColor(args[2])
@@ -392,8 +392,8 @@ def drawGrid(*args):
     else:
         raise IllegalNumberOfArguments()
 
- 
-@async_render   
+
+@async_render
 def drawPanelGrid(p: GPanel, *args):
     if p is None:
         raise AttributeError("GPanel reference is None")
@@ -405,6 +405,7 @@ def drawPanelGrid(p: GPanel, *args):
         drawGrid(*args)
     finally:
         _p = old_p
+
 
 async def delay(time):
     """
@@ -1384,11 +1385,14 @@ def quit():
     _p = None
     set_autorender(True)
 
+
 def dispose():
     _p.dispose()
 
+
 def isDisposed():
     return _p.isDisposedBool
+
 
 def addStatusBar(height: int):
     """
@@ -1397,6 +1401,7 @@ def addStatusBar(height: int):
     isGPanelValid()
     _p.addStatusBar(height)
 
+
 def setStatusText(text: str, font=None, color=None):
     """
     displays text in the status bar with given font and color (old text is erased)
@@ -1404,9 +1409,11 @@ def setStatusText(text: str, font=None, color=None):
     isGPanelValid()
     _p.setStatusText(text)
 
+
 def windowPosition(ulx: int, uly: int):
     """
     sets screen position (in pixels)
     """
     isGPanelValid()
-    raise NotImplementedError("windowPosition() is not implemented in WebTigerPython")
+    raise NotImplementedError(
+        "windowPosition() is not implemented in WebTigerPython")

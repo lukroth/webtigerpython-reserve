@@ -241,4 +241,30 @@ print("speed test done")`,
       expect(WTPpage.canvas).toHaveScreenshot(lib + "speed.png");
     }
   });
+  test("mbrobots RGB/LED consistency test", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await WTPpage.goto(
+      "?device=micro:bit&playground=N4IgygLghgThBCB7AHiAXAbQIwE4DsAdABwCseOALAGwDMeeNATAAw40A0jFOBOf-dZkSxZGRdswC67EAAcANlACeAcxiIArgDsAJmACWALwCm6DCWbN2FqQF8gA",
+    );
+    await WTPpage.activateSimulator();
+    await WTPpage.awaitPyodideReady();
+    for (const lib of microbitLibraries) {
+      await WTPpage.updateEditorContent(
+        "from " +
+          lib +
+          ` import *
+          
+setLED(0, 1)
+setRGB(0, 255, 0)
+posRGB(3, 255, 255, 0)
+print("` +
+          lib +
+          ` test done")`,
+      );
+      await page.waitForTimeout(2000);
+      await WTPpage.startSimulator();
+      await WTPpage.waitForOutput(lib + " test  done");
+      expect(WTPpage.canvas).toHaveScreenshot(lib + "rgb-led.png");
+    }
+  });
 });

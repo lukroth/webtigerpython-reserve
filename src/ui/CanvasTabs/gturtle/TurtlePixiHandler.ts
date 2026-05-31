@@ -1584,16 +1584,30 @@ export class TurtlePixiHandler {
     const { pixels } = this.pixiApp.renderer.extract.pixels({
       target: container,
       frame: rect,
+      quality: 1,
+      resolution: 1,
     });
     const pixelColor = pixels;
+    console.log("pixelColor", new PIXI.Color(pixelColor).toArray());
+    console.log(new PIXI.Color(pixelColor).toArray());
+    console.log(turtle.penColor);
     if (pixelColor[3] < 255) {
       let bgcolor = new PIXI.Color(
-        this.pixiApp.renderer.background.color,
+        this.pixiApp.renderer.background.colorRgba,
       ).toArray();
-      const result = pixelColor.map((value: number, index: number) => {
-        return value * pixelColor[3] + bgcolor[index] * (1 - pixelColor[3]);
-      });
-      result[3] = 255;
+      console.log("bgcolor", bgcolor);
+      const result: number[] = new Array(pixelColor.length);
+      for (let index = 0; index < 3; index++) {
+        const value = pixelColor[index] / 255;
+        const bgvalue = bgcolor[index];
+        console.log(value, bgvalue);
+        const pxalpha = pixelColor[3] / 255;
+        // There seems to be an issue with pixiColor.extract. The pixels are automatically
+        // multiplied with the alpha, so we don't have to multiply it with the alpha
+        result[index] = value + bgvalue * (1 - pxalpha);
+      }
+      result[3] = 1;
+      console.log("result", result);
       return new PIXI.Color(result).toArray();
     } else {
       return new PIXI.Color(pixelColor).toArray();

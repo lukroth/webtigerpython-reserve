@@ -96,6 +96,77 @@ berta.fd(bDistance)
     await expect(WTPpage.canvas).toHaveScreenshot("multipleTurtles.png");
   });
 
+  test("setPixelColorStr", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gturtle import *
+
+for i in range(10):
+    setX(i * 10)
+    spc(makeColor("red", i / (10-1)))
+    dot(10)
+    print(getPixelColorStr())
+    spc(getPixelColorStr())
+    setY(10)
+    dot(10)
+    print(getPixelColorStr())
+    setY(0)
+from turtle import *
+bgcolor("blue")
+for i in range(10):
+    setX(i * 10)
+    print(getPixelColorStr())
+    setY(10)
+    print(getPixelColorStr())
+    setY(0)
+          `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await WTPpage.checkOutput(`
+white
+white
+#ffe3e3
+#ffe3e3
+#ffc6c6
+#ffc6c6
+#ffaaaa
+#ffaaaa
+#ff8e8e
+#ff8e8e
+#ff7171
+#ff7171
+#ff5555
+#ff5555
+#ff3939
+#ff3939
+#ff1c1c
+#ff1c1c
+red
+red
+blue
+white
+#1c00e3
+#ffe3e3
+#3900c6
+#ffc6c6
+#5500aa
+#ffaaaa
+#71008e
+#ff8e8e
+#8e0071
+#ff7171
+#aa0055
+#ff5555
+#c60039
+#ff3939
+#e3001c
+#ff1c1c
+red
+red
+
+    `);
+  });
+
   test("teleportColors", async ({ page }) => {
     await WTPpage.awaitPyodideReady();
     await WTPpage.updateEditorContent(`
