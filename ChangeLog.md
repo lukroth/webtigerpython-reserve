@@ -1,3 +1,7 @@
+Version 1.7.1
+
+- HOTFIX: Show function arguments in debugger also when they are not used.
+
 Version 1.7.0
 
 - CHANGE: setLED, setRGB and posRGB are now consistent across the mbrobot libraries

@@ -142,6 +142,21 @@ def process_value(value, parent_key=None):
         }
 
 
+def referenced_names(code):
+    '''
+    Every variable name the given code object loads, stores or deletes.
+    '''
+    names = set()
+    for instr in dis.get_instructions(code):
+        if not instr.opname.startswith(('LOAD', 'STORE', 'DELETE')):
+            continue
+        if isinstance(instr.argval, tuple):
+            names.update(instr.argval)
+        elif isinstance(instr.argval, str):
+            names.add(instr.argval)
+    return names
+
+
 def print_variables(frame):
     '''
     Iterate through the local variables in the given frame and return a dictionary of their names and values.
@@ -152,16 +167,22 @@ def print_variables(frame):
     seen_objects = {}
 
     local_vars = frame.f_locals
-    instructions = dis.get_instructions(frame.f_code)
+    active_vars = referenced_names(frame.f_code)
 
-    active_vars = {
-        instr.argval for instr in instructions if instr.opname.startswith(('LOAD', 'STORE', 'DELETE'))
-    }
+    # Inside a function, show what the function actually declares: its
+    # parameters and every name it assigns. Selecting by the names the bytecode
+    # mentions used to drop some of them (see referenced_names), and selecting
+    # by f_locals alone would show the mutables propagate_mutable_objects()
+    # injects from outer frames. At module level there is nothing declared to
+    # go on, and f_locals is f_globals, so the bytecode filter still applies.
+    code = frame.f_code
+    declared_vars = set(code.co_varnames + code.co_cellvars + code.co_freevars)
+    in_function = frame.f_locals is not frame.f_globals
 
     displayed_vars = {
         var_name: value
         for var_name, value in local_vars.items()
-        if var_name in active_vars
+        if (var_name in declared_vars if in_function else var_name in active_vars)
         and not var_name.startswith('_')
         and not isinstance(value, types.BuiltinMethodType)
     }
