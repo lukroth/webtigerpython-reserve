@@ -1,4 +1,5 @@
 import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
+import { SPEED_BOOST, differentialOmega, pxToEchoUs } from "../simulatorScale";
 import { InfraredSensor } from "./Parts/InfraredSensor";
 import { LedRed } from "./Parts/Led";
 import { UltrasonicSensor } from "./Parts/Ultrasonic";
@@ -24,6 +25,8 @@ export class Mbrobot
 {
   wheelLeft: Wheel;
   wheelRight: Wheel;
+  /** Differential-drive rotation, re-imposed every step. */
+  targetOmega = 0;
   wheelLeftVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
   wheelRightVelocity: Phaser.Types.Math.Vector2Like = { x: 0, y: 0 };
   ultrasonicSensor: UltrasonicSensor;
@@ -192,6 +195,14 @@ export class Mbrobot
    * upadtes robot and all its components
    */
   update() {
+    // Nothing damps motion any more (see Wheel's frictionAir), so momentum the
+    // body picked up through the wheel constraints would otherwise carry it on
+    // drifting after the motors are told to stop. The wheels are already pinned
+    // at zero by then; this pins the body to match.
+    if (this.wheelLeft.wheelocity === 0 && this.wheelRight.wheelocity === 0) {
+      this.setVelocity(0, 0);
+    }
+    this.setAngularVelocity(this.targetOmega);
     this.wheelLeft.update();
     this.wheelRight.update();
     this.infraredSensorLeft.update();
@@ -242,12 +253,37 @@ export class Mbrobot
    * translates output given by micro:bit simulator to forces to apply to the wheels
    * @param state given by setMotor() of mbrobot library
    */
+  private pwmToSpeed(pwm: number): number {
+    const curve = [
+      [0, 0],
+      [11, 1],
+      [23, 30],
+      [39, 50],
+      [52, 64],
+      [98, 80],
+      [255, 100],
+    ];
+    if (pwm >= 255) {
+      return 100;
+    }
+    let i = 1;
+    while (curve[i][0] < pwm) {
+      i++;
+    }
+    const [pwm0, speed0] = curve[i - 1];
+    const [pwm1, speed1] = curve[i];
+    return speed0 + ((pwm - pwm0) / (pwm1 - pwm0)) * (speed1 - speed0);
+  }
+
   setMotor(state: any): void {
-    const speedBoost = 1.1;
-    this.wheelLeft.setWheelocity(1 - 2 * state.dirL, state.powerL * speedBoost);
-    this.wheelRight.setWheelocity(
-      1 - 2 * state.dirR,
-      state.powerR * speedBoost,
+    const powerL = 2.55 * this.pwmToSpeed(Number(state.powerL)) * SPEED_BOOST;
+    const powerR = 2.55 * this.pwmToSpeed(Number(state.powerR)) * SPEED_BOOST;
+    this.wheelLeft.setWheelocity(1 - 2 * state.dirL, powerL);
+    this.wheelRight.setWheelocity(1 - 2 * state.dirR, powerR);
+    this.targetOmega = differentialOmega(
+      this.wheelLeft.wheelocity,
+      this.wheelRight.wheelocity,
+      this.width - 2 * (WheelXoffset - 6),
     );
   }
   /**
@@ -255,7 +291,7 @@ export class Mbrobot
    * @returns adjusted distance returned by ultrasonic sensor
    */
   getDistance(): number {
-    const res = this.ultrasonicSensor.getDistance() * 5;
+    const res = pxToEchoUs(this.ultrasonicSensor.getDistance());
     return res;
   }
 

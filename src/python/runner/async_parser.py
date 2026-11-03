@@ -139,6 +139,18 @@ def reset_stop():
     STOP_REQUESTED = False
 
 
+def stop_requested():
+    """Whether the user has asked the running program to stop.
+
+    is_async() below raises KeyboardInterrupt on this, but that only covers
+    calls the asyncifier wrapped in the *user's* code. The event loops a
+    program parks in afterwards (gpanel's mainloop, gamegrid's
+    waitForGameLoop) are library code and have to check this themselves,
+    otherwise stop is recorded and then never acted on.
+    """
+    return STOP_REQUESTED
+
+
 async def is_async(func: Callable, *args, **kwargs):
     """
     Makes sure the given function
@@ -219,7 +231,8 @@ def run_as_task(func: Callable, *args, **kwargs):
         except Exception as e:
             if not isinstance(e, asyncio.CancelledError):
                 from . import runner
-                serialized_e = runner.defaultrunner.serialize_traceback(e)
+                serialized_e = runner.defaultrunner.serialize_traceback(
+                    e, asyncifier)
                 _tasks_errors[asyncio.current_task()] = e
                 _any_task_in_error = True
                 raise e

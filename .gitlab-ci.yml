@@ -1,7 +1,11 @@
 stages:
   - test
   - build
+  - release
   - trigger_deployment
+
+include:
+  - local: ci/build-electron.yml
 
 variables:
   MY_APP_IMAGE_REGISTRY: wtp # i.e. docker.io
@@ -10,7 +14,7 @@ variables:
 
 build-wtp:
   stage: build
-  only: ["main", "develop"]
+  only: ["main", "develop", "experimental"]
   image:
     name: gcr.io/kaniko-project/executor:debug
     entrypoint: [""]
@@ -26,7 +30,7 @@ build-wtp:
 
 build-wep:
   stage: build
-  only: ["main", "develop"]
+  only: ["main", "develop", "experimental"]
   image:
     name: gcr.io/kaniko-project/executor:debug
     entrypoint: [""]
@@ -40,36 +44,134 @@ build-wep:
       --build-arg CI_DOT_ENV=${CI_DOT_ENV}
       --build-arg VANILLA_PYTHON=true
 
-test:
+# Compiling stub.c needs emsdk, a ~333 MB download that unpacks to 1.7 GB, to
+# produce ~52 KB of output from a 9-line C file. Caching that output keyed on
+# its inputs lets build_filefs.py skip the toolchain entirely. The artifacts
+# are host-independent, so Linux and macOS share one key.
+.filefs-cache: &filefs_cache
+  key:
+    files:
+      - src/file_system/memfs/stub.c
+      - scripts/build/build_filefs.py
+    prefix: "filefs"
+  paths:
+    - src/file_system/memfs/filefs.js
+    - src/file_system/memfs/.filefs-stamp
+    - public/memfs/filefs.wasm
+
+.e2e-linux-cache: &e2e_linux_cache
+  - key:
+      files:
+        - package-lock.json
+      prefix: "node-playwright"
+    paths:
+      - node_modules/
+  - key:
+      files:
+        - requirements.txt
+      prefix: "venv-playwright"
+    paths:
+      - .venv/
+  - key: "pygame-examples-v1"
+    paths:
+      - src/python/pygame_examples/
+  - *filefs_cache
+
+# node_modules carries platform-specific native binaries, so the macOS runner
+# needs its own keys - restoring the Linux cache there would hand it Linux
+# builds of esbuild and rollup.
+.e2e-macos-cache: &e2e_macos_cache
+  - key:
+      files:
+        - package-lock.json
+      prefix: "node-macos"
+    paths:
+      - node_modules/
+  - key:
+      files:
+        - requirements.txt
+      prefix: "venv-macos"
+    paths:
+      - .venv/
+  - key: "pygame-examples-macos-v1"
+    paths:
+      - src/python/pygame_examples/
+  - *filefs_cache
+
+.e2e-linux-base:
   stage: test
+  image: mcr.microsoft.com/playwright:v1.57.0-noble
   variables:
     RUNNER_SCRIPT_TIMEOUT: 1h
     KUBERNETES_MEMORY_LIMIT: "32G" # up to 32G
     KUBERNETES_CPU_LIMIT: "8" # up to 8
+    CI: "true"
+  cache: *e2e_linux_cache
+  before_script:
+    - echo -n "${CI_DOT_ENV}" | base64 -d > .env
+    - echo "VITE_VANILLA_PYTHON=false" >> .env
+    - apt-get update && apt-get install --no-install-recommends -y bash python3 python3-pip python3-venv python-is-python3 xz-utils
+    - npm run setup
+
+# Rules for the cross-browser matrix below, disabled with it.
+# .mr-develop-rules: &mr_develop_rules
+#   - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop"'
+
+test:
+  extends: .e2e-linux-base
   rules:
     - if: $CI_COMMIT_REF_NAME =~ /^feature\/.*$/
+    - if: $CI_COMMIT_REF_NAME =~ /^fix\/.*$/
     - if: $CI_COMMIT_REF_NAME =~ /^release\/.*$/
     - if: $CI_COMMIT_REF_NAME =~ /^hotfix\/.*$/
-    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == 'merge_request_event'
-    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == 'merge_request_event'
-  image:
-    name: gcr.io/kaniko-project/executor:debug
-    entrypoint: [""]
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop"'
   script:
-    - mkdir -pvm 750 /kaniko/.docker
-    - cp ${DOCKER_AUTH_CONFIG} /kaniko/.docker/config.json
-    - /kaniko/executor
-      --context "${CI_PROJECT_DIR}/"
-      --dockerfile "${CI_PROJECT_DIR}/build/DockerfileTest"
-      --build-arg CI_DOT_ENV=${CI_DOT_ENV}
-      --build-arg VANILLA_PYTHON=false
-      --cache=false
-      --single-snapshot
-      --no-push
+    # Diagnostic: robotics_simulator.spec.ts tests that touch the microbit/
+    # Calliope hardware simulator iframe hang for the full test timeout here
+    # but not in a plain local Docker container - suspected network egress
+    # restriction on this runner (Kubernetes executor) blocking the two
+    # third-party simulator domains. This just measures reachability so we
+    # have real data instead of another guess; safe to remove once answered.
+    - curl -v --max-time 15 https://python-simulator.usermbit.org/v/0.1/simulator.html || echo "microbit simulator unreachable, exit $?"
+    - curl -v --max-time 15 https://simulator.python.calliope.cc/simulator.html || echo "calliope simulator unreachable, exit $?"
+    - npx playwright install chromium
+    - npm run playwrightprod
+
+# Cross-browser matrix on merge requests into develop. Disabled until both
+# engines pass: firefox hangs at mountFileWorkerFS() in pyodideworker.ts on
+# production builds (`vite dev` is fine), and webkit is unproven on the macOS
+# runner. Re-enable one at a time, along with the rules anchor above.
+#
+# test-firefox:
+#   extends: .e2e-linux-base
+#   rules: *mr_develop_rules
+#   script:
+#     - npx playwright install firefox
+#     - npm run playwrightprod:firefox
+#
+# test-macos-webkit:
+#   stage: test
+#   tags: ["macos"]
+#   rules: *mr_develop_rules
+#   variables:
+#     RUNNER_SCRIPT_TIMEOUT: 1h
+#     CI: "true"
+#   cache: *e2e_macos_cache
+#   before_script:
+#     - echo -n "${CI_DOT_ENV}" | base64 -d > .env
+#     - echo "VITE_VANILLA_PYTHON=false" >> .env
+#     # macOS only ships `python3`; shim `python` for this job only (no global/system change).
+#     - mkdir -p .bin && ln -sf "$(command -v python3)" .bin/python
+#     - export PATH="$PWD/.bin:$PATH"
+#     - npm run setup
+#   script:
+#     - npx playwright install webkit
+#     - npx playwright test --grep-invert @local --project=webkit
 
 trigger_deployment:
   stage: trigger_deployment
-  only: ["main", "develop"]
+  only: ["main", "develop", "experimental"]
   trigger:
     project: prv-dkomm/projects/webtj-3/webtp-deployment
     branch: main
@@ -78,6 +180,7 @@ publish_main:
   stage: trigger_deployment
   only: ["main"]
   image: alpine:latest
+  dependencies: []
   variables:
     GIT_DEPTH: "0"
   before_script:

@@ -1,9 +1,0 @@
-[submodule "lib/robotics_libraries"]
-	path = lib/robotics_libraries
-	url = https://github.com/Tiger-Jython/Robotics-Libraries
-[submodule "lib/tpyparser"]
-	path = lib/tpyparser
-	url = https://github.com/Tobias-Kohn/TigerPython-Parser
-[submodule "lib/lang-tigerpython"]
-	path = lib/lang-tigerpython
-	url = https://github.com/dev-clemons/lang-tigerpython

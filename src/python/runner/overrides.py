@@ -5,15 +5,13 @@ callbacks or read runner flags.
 """
 from __future__ import annotations
 
-import asyncio
 import atexit
-import base64
 import io
 import os
 import tempfile
-from io import BytesIO
 from types import ModuleType
 from typing import TYPE_CHECKING
+import re
 
 if TYPE_CHECKING:               # avoid a hard dependency at import-time
     from .runner import WTPRunner
@@ -77,14 +75,7 @@ def patch_pygame(runner: "WTPRunner") -> None:
         return
     try:
         import pygame
-        from pygame import init
         from pygame.display import set_caption
-
-        async def patched_init():
-            await runner.loadCanvas("pygame")
-            await asyncio.sleep(0)
-            init()
-        # pygame.init = patched_init
 
         def patched_set_caption(title):
             runner.callback("title", data=["canvas", title])
@@ -442,7 +433,7 @@ pygame_example_list = [
     # "midi",
     "moveit",
     "music_drop_fade",
-    "ninepatch",
+    # "ninepatch",  # removed from pygame upstream
     "pixelarray",
     # "playmus",
     # "prevent_display_stretching",
@@ -460,12 +451,18 @@ pygame_example_list = [
 ]
 
 
-async def patch_pygame_example(example_name) -> None:
-    ''''
-    Load examples from the server and monkeypatching them into pygame
+def patch_pygame_example(example_name) -> None:
+    '''
+    Load a pygame example and monkeypatch it into pygame.
+
+    Source and data both come from the vendored pygame_examples package (see
+    its __init__ for why): the whole feature lives there and here, with no
+    network involved, so an example can never half-load because a CDN was slow
+    or rate-limiting the CI runner.
     '''
     import pygame
     import sys
+    import pygame_examples
 
     if not hasattr(pygame, 'examples'):
         pygame.examples = ModuleType("pygame.examples")
@@ -473,13 +470,18 @@ async def patch_pygame_example(example_name) -> None:
     example_module = ModuleType(
         f"pygame.examples.{example_name}")
     pygame.examples.__dict__[example_name] = example_module
-    from pyodide.http import pyfetch
-    code_url = f"https://raw.githubusercontent.com/pygame/pygame/refs/heads/main/examples/{example_name}.py"
-    response = await pyfetch(code_url)
-    example_code = await response.string()
+
+    examples_dir = os.path.dirname(pygame_examples.__file__)
+    with open(os.path.join(examples_dir, f"{example_name}.py")) as source:
+        example_code = source.read()
     example_module.__dict__[
         "__file__"] = f"{example_name}.py"
     sys.modules[f"pygame.examples.{example_name}"] = example_module
+    # Point the example at its own bundled data/ instead of whatever path it
+    # computes from __file__, which is not where the package actually sits.
+    pattern = r'^[ \t]*main_dir[ \t]*=[ \t]*.*$'
+    replacement = f'main_dir = {examples_dir!r}'
+    example_code = re.sub(pattern, replacement, example_code, flags=re.MULTILINE)
     exec(example_code, example_module.__dict__)
     patch_module_to_async(pygame.examples.__dict__[
         example_name], example_code)

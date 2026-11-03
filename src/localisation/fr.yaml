@@ -1,6 +1,7 @@
 # Translations for WebTJ's GUI
 top-bar:
   start-button-hover: Exécuter
+  no-python-file: Aucun fichier Python disponible pour exécuter
   stop-button-hover: Arrêter
   export-button-hover: Exporter code
   connect-button-usb-hover: Connecter usb
@@ -36,7 +37,6 @@ options-bar:
     mobile-no-canvas: Mobile sans toile
   info-page: Information
   add-file: Ajouter un fichier supplémentaire
-  clear-files: Supprimer les fichiers supplémentaires
   clear-files-confirm: "Êtes-vous sûr de vouloir supprimer des fichiers supplémentaires ? Cette action ne peut pas être annulée."
   voice-assistant: Assistant Vocal
   voice-velocity: Vitesse de Parole
@@ -76,12 +76,19 @@ info-page:
   contact:
     title: Contact
     text: "Veuillez envoyer vos commentaires et demandes à l'adresse e-mail suivante : contact (at) tigerpython.ch"
-  credits:
-    title: Technologies utilisées
+  libraries:
+    title: Bibliothèques
+    view-licenses: Voir les licences tierces
+    licenses-dialog-title: Licences tierces
+    filter: Filtrer
+    loading: Chargement…
+    no-license-file: Aucun fichier de licence trouvé dans le paquet.
+  contributors:
+    title: Contributeurs
   copyright:
     title: Copyright
     text: |
-      L'application est activement développée par l'ABZ de l'ETH Zurich. L'utilisation de l'application est gratuite. Le code source est [disponible ici](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) et est publié sous la Mozilla Public License v2.
+      L'application est activement développée par l'ABZ de l'ETH Zurich. L'utilisation de l'application est gratuite. Le code source est [disponible ici](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core) et est publié sous la Mozilla Public License v2.
 
 canvas:
   canvas: Toile
@@ -91,10 +98,23 @@ canvas:
     antialiasing: Antialiasing
 
 UI-error:
+  file-name-empty: "Le nom de fichier ne peut pas être vide."
+  file-name-invalid-chars: "Un nom de fichier ne peut pas contenir / \\ : * ? \" < > {'|'}"
+  file-name-reserved: "Ce n'est pas un nom de fichier valide."
+  file-name-too-long: "Le nom de fichier est trop long (255 caractères maximum)."
+  folder-name-empty: "Le nom de dossier ne peut pas être vide."
+  folder-name-invalid-chars: "Un nom de dossier ne peut pas contenir / \\ : * ? \" < > {'|'}"
+  folder-name-reserved: "Ce n'est pas un nom de dossier valide."
+  folder-name-too-long: "Le nom de dossier est trop long (255 caractères maximum)."
   file-type-error: Seuls les fichiers Python sont autorisés.
   file-upload-failed: Échec du téléchargement de fichier.
 
 UI-dialog:
+  editor-placeholder-text: "Écris ton texte ici ..."
+  editor-placeholder-csv: "Écris ton contenu CSV ici ..."
+  editor-placeholder-markdown: "Écris ton contenu Markdown ici ..."
+  editor-placeholder: "Écris ton code ici ..."
+  enter-folder-name: "Entrez le nom du dossier"
   bug-report-title: Rapport d'erreur
   bug-report-description: Décrivez ce que vous vouliez faire, puis ce que vous attendiez et ce qui s'est réellement passé. Si vous souhaitez être tenu au courant de l'évolution de ce bogue, veuillez indiquer votre adresse électronique. Le code et le journal de la console seront joints au rapport.
   bug-report-title-tag: Titre

@@ -65,6 +65,18 @@
       >{{ $t("top-bar.disconnect-button-hover") }}
     </v-tooltip>
   </v-btn>
+  <v-progress-circular
+    v-if="
+      isConnected &&
+      currentDevice?.runCode &&
+      currentDevice?.reportsReadiness &&
+      !isReady
+    "
+    indeterminate
+    :size="20"
+    :width="2"
+  >
+  </v-progress-circular>
   <!-- Battery icon not responsive, therefore we don't display it for now -->
   <!-- <v-icon v-if="currentDevice?.battery"
     >mdi-battery-{{ currentDevice.battery }}-bluetooth</v-icon
@@ -80,6 +92,7 @@ import { deviceStore } from "@/devices/deviceStore";
 import { getExecFlags } from "@/utils";
 import { codeStore } from "../Editor/codeStore";
 import { beforeExec } from "../Editor/editorUtils";
+import { flushWorkspace } from "@/file_system/fileWorkerClient";
 
 export default defineComponent({
   setup() {
@@ -88,7 +101,9 @@ export default defineComponent({
     const { currentDevice, isConnected, currentDeviceName, isReady } =
       storeToRefs(deviceStore());
 
-    function handleExportButton(button: string) {
+    async function handleExportButton(button: string) {
+      await codeStore().autoSave();
+      await flushWorkspace();
       const execFlags = getExecFlags();
       let code = codeStore().code;
       const codeTmp = beforeExec(execFlags, code);

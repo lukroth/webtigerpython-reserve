@@ -147,6 +147,28 @@ npm run playwright
 
 <hr>
 
+## 💻 Desktop app
+
+To start the dev server together and a native window using electron, run the following instead of the standard dev script:
+
+```
+npm run dev:electron
+```
+
+### Building for production
+
+The app can only be built for a specific platform if the script is run on the respective platform. To compile the web assets into an executable app bunde, run
+
+```
+npm run build:electron
+```
+
+Then, to package the compiled code with the electron binary into an installer, run
+
+```
+npm run make:electron --platform [darwin|win32|linux]
+```
+
 ## 📄 Licensing
 
 <b>WebTigerPython is released under the Mozilla Public License 2.0 (MPL-2.0)</b>

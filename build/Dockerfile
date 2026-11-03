@@ -1,4 +1,4 @@
-FROM node:20-bullseye-slim AS builder
+FROM node:20-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -17,7 +17,8 @@ RUN apt-get update && \
   python3 \
   python3-pip \
   python-is-python3 \
-  python3-venv
+  python3-venv \
+  xz-utils
 
 # a few environment variables to make NPM installs easier
 # good colors for most applications

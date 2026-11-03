@@ -194,7 +194,6 @@ async def makeGPanel(*args, **kwargs):
     `graphicsLimit` (defaults to 100). This can be added with `makeGPanel(..., graphicsLimit=100)`.
     Reducing this value results in GPanel flattening the image more often.
     """
-    await defaultrunner.loadCanvas("gpanel")
     global _p
     if len(args) == 0:
         _p = GPanel(**kwargs)
@@ -1360,10 +1359,19 @@ def title(title: str):
 
 async def mainloop():
     from .gpanel_core import active_proxies, error_list
+    from runner.async_parser import stop_requested
     from time import sleep
     # 3 functions needed for checking if it is dragging (mousedown, mouseup) and one for logging Keys (keydown)
     # if no additionaly callbacks have been registrated, the program can end.
     while len(active_proxies) > 3:
+        # Stop was relying entirely on the blocking sleep() below being
+        # interrupted. For gpanel programs it never is: the code is asyncified,
+        # and runner.py installs a SIGINT handler for those that swallows the
+        # signal and only records the request (see request_stop). Nothing here
+        # looked at that, so a program idling on events could not be stopped -
+        # it ran on until the tab was closed.
+        if stop_requested():
+            raise KeyboardInterrupt
         await asyncio.sleep(ASYNCIO_SLEEP_TIME)
         # This is needed to make the program cancellable
         sleep(0.01)
@@ -1415,5 +1423,53 @@ def windowPosition(ulx: int, uly: int):
     sets screen position (in pixels)
     """
     isGPanelValid()
-    raise NotImplementedError(
-        "windowPosition() is not implemented in WebTigerPython")
+    raise NotImplementedError("windowPosition() is not implemented in WebTigerPython")
+
+@async_render
+def image(path: str, x: int, y: int):
+    isGPanelValid()
+    _p.image(path, x, y)
+
+def getImage(path: str):
+    isGPanelValid()
+    return _p.getImage(path)
+
+
+def toWindowX(pixelX):
+    isGPanelValid()
+    return _p.toWindowX(pixelX)
+
+
+def toWindowY(pixelY):
+    isGPanelValid()
+    return _p.toWindowY(pixelY)
+
+
+def toWindowWidth(pixelWidth):
+    isGPanelValid()
+    return _p.toWindowWidth(pixelWidth)
+
+
+def toWindowHeight(pixelHeight):
+    isGPanelValid()
+    return _p.toWindowHeight(pixelHeight)
+
+
+def toUserX(userX):
+    isGPanelValid()
+    return _p.toUserX(userX)
+
+
+def toUserY(userY):
+    isGPanelValid()
+    return _p.toUserY(userY)
+
+
+def toUserWidth(userWidth):
+    isGPanelValid()
+    return _p.toUserWidth(userWidth)
+
+
+def toUserHeight(userHeight):
+    isGPanelValid()
+    return _p.toUserHeight(userHeight)

@@ -39,6 +39,9 @@ test.describe("UI_test", () => {
     await WTPpage.writeTextInput("test");
   });
 
+  // Smallest possible share round trip - single text file, via the clipboard.
+  // The format itself (folders, binary, payload shape) is covered by
+  // share_link_tests.spec.ts.
   test("codeshare", async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "This test is chrome-only");
     await WTPpage.updateEditorContent(`print("Hello World!")`);
@@ -50,7 +53,8 @@ test.describe("UI_test", () => {
     );
   });
 
-  test("tutorial_tooltip @local", async ({ page }) => {
+  test("tutorial_tooltip", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
     await WTPpage.updateEditorContent(`
 from gturtle import *
 
@@ -66,7 +70,7 @@ forward(100)
     );
   });
 
-  test("tutorial_open @local", async ({ page }) => {
+  test("tutorial_open", async ({ page }) => {
     await WTPpage.updateEditorContent(`
 from gturtle import *
 
@@ -74,11 +78,11 @@ clearScreen
       `);
     let el = WTPpage.page.getByText("clearScreen").first();
     let box = await el.boundingBox();
+    await page.waitForTimeout(1000);
     await WTPpage.page.mouse.click(box!.x + 20, box!.y + box!.height / 2);
     await WTPpage.page.keyboard.down("Control");
     await WTPpage.page.mouse.click(box!.x + 20, box!.y + box!.height / 2);
-    await page.waitForTimeout(10000);
-    await WTPpage.page.keyboard.up("Control");
+    await page.waitForTimeout(1000);
     await expect(WTPpage.page.getByTestId("tutorialPage")).toContainText(
       "clearScreen(",
     );

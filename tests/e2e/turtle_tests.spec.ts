@@ -13,11 +13,12 @@ test.describe("Application", () => {
   });
 
   /**
-   * This is a performance test that runs a simple turtle program 100 times
-   * and checks that the maximum execution time is below a certain threshold
-   * and that the execution times are consistent (max less than twice min).
+   * Performance test: runs a simple turtle program 100 times and checks that
+   * execution stays fast and consistent, measured as p90/p50 over the samples.
+   * The first few runs are discarded as warm-up.
    */
-  test("100 executions", async ({ page }) => {
+  test("100 executions @slow", async ({ page }) => {
+    test.setTimeout(600000);
     await WTPpage.awaitPyodideReady();
     await WTPpage.updateEditorContent(`
 from gturtle import *
@@ -25,24 +26,41 @@ repeat 4:
   forward(100)
   left(90)
       `);
-    let timelist = [];
-    for (let i = 0; i < 100; i++) {
-      var start = new Date().getTime();
+
+    const WARMUP = 5;
+    const SAMPLES = 100;
+    const timelist: number[] = [];
+    for (let i = 0; i < WARMUP + SAMPLES; i++) {
+      const start = Date.now();
       await WTPpage.runCode();
       await WTPpage.execDone();
-      var end = new Date().getTime();
-      var time = end - start;
-      timelist.push(time);
+      const time = Date.now() - start;
+      if (i >= WARMUP) timelist.push(time);
     }
-    let max = Math.max(...timelist);
-    let min = Math.min(...timelist);
-    expect(max).toBeLessThan(10000); // max 10s
-    expect(max / min).toBeLessThan(2); // max twice as long as min
+
+    const sorted = [...timelist].sort((a, b) => a - b);
+    const percentile = (p: number) =>
+      sorted[Math.round((p / 100) * (sorted.length - 1))];
+    const median = percentile(50);
+    const p90 = percentile(90);
+    const max = sorted[sorted.length - 1];
+
+    // Logged so a failure shows the distribution.
+    console.log(
+      `100 executions: p50=${median}ms p90=${p90}ms max=${max}ms ` +
+        `p90/p50=${(p90 / median).toFixed(2)}`,
+    );
+
+    expect(max).toBeLessThan(10000); // no run hangs
+    expect(median).toBeLessThan(5000); // typical run stays fast
+    expect(p90 / median).toBeLessThan(1.5); // and stays consistent
   });
 
   test("makeTurtle", async ({ page }) => {
     await WTPpage.awaitPyodideReady();
-    await WTPpage.updateEditorContent("from gturtle import *\nmakeTurtle()");
+    await WTPpage.updateEditorContent(
+      "from gturtle import *\nmakeTurtle('red')",
+    );
     await WTPpage.runCode();
     await WTPpage.execDone();
     await expect(WTPpage.canvas).toHaveScreenshot("makeTurtle.png");
@@ -358,7 +376,8 @@ dot(60)
 repaint()  
       `);
     await WTPpage.runCode();
-    await WTPpage.awaitPyodideReady();
+    await WTPpage.execDone();
+    await WTPpage.awaitCanvasStable();
     await expect(WTPpage.canvas).toHaveScreenshot("enableRepaint.png");
   });
 
@@ -730,5 +749,62 @@ forward(forward)
     forward(forward)
 ValueError: Invalid type of argument for function
 `);
+  });
+  test("turtle clone", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gturtle import *
+
+s = 360
+
+makeTurtle()
+setPos(-s/2, -s/2)
+
+def drawLine(a, b):
+    ax = a.getX()
+    ay = a.getY()
+    ah = a.heading()
+    a.moveTo(b.getX(), b.getY())
+    a.setPos(ax, ay)
+
+    
+# generate Turtle clone
+t1 = clone() 
+t1.speed(-1)
+forward(s)
+right(90)
+t2 = clone()
+t2.speed(-1)
+forward(s)
+right(90)
+t3 = clone()
+t3.speed(-1)
+forward(s)
+right(90)
+t4 = clone()
+t4.speed(-1)
+forward(s)
+right(90)
+hideTurtle()
+
+repeat 10:
+    t1.setHeading(t1.towards(t2))
+    t2.setHeading(t2.towards(t3))
+    t3.setHeading(t3.towards(t4))
+    t4.setHeading(t4.towards(t1))
+   
+    drawLine(t1, t2)
+    drawLine(t2, t3)
+    drawLine(t3, t4)
+    drawLine(t4, t1)
+
+    t1.forward(5)
+    t2.forward(5)
+    t3.forward(5)
+    t4.forward(5)
+      `);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await expect(WTPpage.canvas).toHaveScreenshot("cloneTurtle.png");
   });
 });

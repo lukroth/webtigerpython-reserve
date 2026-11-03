@@ -1,6 +1,7 @@
 # Translations for WebTP's GUI
 top-bar:
   start-button-hover: Ejecutar
+  no-python-file: No hay archivo Python disponible para ejecutar
   stop-button-hover: Detener
   export-button-hover: Exportar código
   connect-button-usb-hover: Conectar dispositivo por USB
@@ -36,7 +37,6 @@ options-bar:
     mobile-no-canvas: Móvil Sin Lienzo
   info-page: Información
   add-file: Agregar un archivo adicional
-  clear-files: Borrar los archivos adicionales
   clear-files-confirm: "¿Estás seguro de que deseas eliminar archivos adicionales? Esta acción no se puede deshacer."
   voice-assistant: Asistente de Voz
   voice-velocity: Velocidad de Habla
@@ -77,12 +77,19 @@ info-page:
     contact:
       title: Contacto
       text: "Por favor envíe comentarios y solicitudes a la siguiente dirección de correo electrónico: contact (at) tigerpython.ch "
-    credits:
-      title: Tecnologías utilizadas
+    libraries:
+      title: Bibliotecas
+      view-licenses: Ver licencias de terceros
+      licenses-dialog-title: Licencias de terceros
+      filter: Filtrar
+      loading: Cargando…
+      no-license-file: No se encontró ningún archivo de licencia en el paquete.
+    contributors:
+      title: Colaboradores
     copyright:
       title: Copyright
     text: |
-      La aplicación está siendo desarrollada activamente por el ABZ de la ETH de Zúrich. El uso de la aplicación es gratuito. El código fuente está [disponible aquí](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) y se publica bajo la Mozilla Public License v2.
+      La aplicación está siendo desarrollada activamente por el ABZ de la ETH de Zúrich. El uso de la aplicación es gratuito. El código fuente está [disponible aquí](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core) y se publica bajo la Mozilla Public License v2.
 
 canvas:
   canvas: Ventana gráfica
@@ -92,10 +99,23 @@ canvas:
     antialiasing: Antialiasing
 
 UI-error:
+  file-name-empty: "El nombre del archivo no puede estar vacío."
+  file-name-invalid-chars: "Un nombre de archivo no puede contener / \\ : * ? \" < > {'|'}"
+  file-name-reserved: "No es un nombre de archivo válido."
+  file-name-too-long: "El nombre del archivo es demasiado largo (máx. 255 caracteres)."
+  folder-name-empty: "El nombre de la carpeta no puede estar vacío."
+  folder-name-invalid-chars: "Un nombre de carpeta no puede contener / \\ : * ? \" < > {'|'}"
+  folder-name-reserved: "No es un nombre de carpeta válido."
+  folder-name-too-long: "El nombre de la carpeta es demasiado largo (máx. 255 caracteres)."
   file-type-error: Solo se permiten archivos Python
   file-upload-failed: Error al cargar el archivo
 
 UI-dialog:
+  editor-placeholder-text: "Escribe aquí tu texto ..."
+  editor-placeholder-csv: "Escribe aquí el contenido CSV ..."
+  editor-placeholder-markdown: "Escribe aquí el contenido Markdown ..."
+  editor-placeholder: "Escribe aquí tu código ..."
+  enter-folder-name: "Introduzca el nombre de la carpeta"
   bug-report-title: Informar de un error.
   bug-report-description: Describa lo que intentaba hacer, luego describa el comportamiento esperado y lo que realmente sucedió. Si desea decibir actualizaciones sobre el error, proporcione su dirección de correo electrónico. El código y el registro de la consola se adjuntarán al informe.
   bug-report-title-tag: Título

@@ -3,6 +3,8 @@ import { postToParent } from "@/utils";
 export interface DeviceInterface {
   connectIcon: string;
   battery?: number;
+  // set only by devices that eventually set deviceStore().isReady
+  reportsReadiness?: boolean;
 
   // these functions should be accessible for all devices
   registerDevice: () => void;

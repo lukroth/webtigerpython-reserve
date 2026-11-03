@@ -1,4 +1,5 @@
 import { InfraredSensor } from "./Parts/InfraredSensor";
+import { UltrasonicSensor } from "./Parts/Ultrasonic";
 
 /**
  * interface implemented by all robots with all common requiered functions and fields
@@ -10,6 +11,8 @@ export interface RobotInterface extends Phaser.Physics.Matter.Sprite {
   //IR sensors
   infraredSensorLeft: InfraredSensor;
   infraredSensorRight: InfraredSensor;
+  //ultrasonic sensor
+  ultrasonicSensor: UltrasonicSensor;
 
   /**
    * to set state of motor to apply forces to wheels

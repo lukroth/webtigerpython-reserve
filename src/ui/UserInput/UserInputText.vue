@@ -32,6 +32,7 @@
 </template>
 <script lang="ts">
 import { i18n } from "@/localisation";
+import { validateFileName } from "@/ui/FileSystem/utils/fileSystemUtils";
 import { storeToRefs } from "pinia";
 import { defineComponent, ref, Ref } from "vue";
 import { userInputStore } from "./userInputStore";
@@ -59,6 +60,8 @@ export default defineComponent({
     let open = ref(false);
     if (
       inputDialogType.value === "string" ||
+      inputDialogType.value === "filename" ||
+      inputDialogType.value === "foldername" ||
       inputDialogType.value === "int" ||
       inputDialogType.value === "float"
     ) {
@@ -74,6 +77,18 @@ export default defineComponent({
         if (inputDialogType.value === "float") {
           if (/^\d+(\.\d+)?$/.test(value)) return true;
           return i18n.global.t("UI-dialog.input-float");
+        }
+        if (
+          inputDialogType.value === "filename" ||
+          inputDialogType.value === "foldername"
+        ) {
+          // Empty is allowed: onConfirm falls back to the placeholder.
+          if (!value) return true;
+          const { isValid, error } = validateFileName(
+            value,
+            inputDialogType.value === "foldername" ? "folder" : "file",
+          );
+          return isValid ? true : i18n.global.t(error!);
         }
         return true;
       },

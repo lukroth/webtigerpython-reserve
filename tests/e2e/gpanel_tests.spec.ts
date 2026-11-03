@@ -329,7 +329,50 @@ drawPanelGrid(p1, 0, 50, 0, 1.0, "pink")
     await expect(WTPpage.canvas).toHaveScreenshot("drawpanelgrid.png");
   });
 
-  test("no moving dots test", async ({ page }) => {
+  const images = [
+    {
+      type: "url",
+      value:
+        "https://cdn.pixabay.com/photo/2025/01/18/15/49/balloons-9342582_1280.png",
+    },
+    { type: "sprite", value: "sprites/pony_1.gif" },
+  ];
+
+  /**
+   * image() starts a fetch and decode that the interpreter does not wait for,
+   * so execDone() can return with the picture not yet on the canvas. Taking
+   * the screenshot at that point compares an empty panel against a snapshot
+   * that has the image in it - which is exactly the amount the diffs came out
+   * at on CI (23% for the photo, 3% for the sprite, matching what each
+   * contributes to the canvas). Waiting for the response covers the fetch and
+   * waiting for the canvas to settle covers the decode and paint.
+   */
+  test("image test", async ({ page }) => {
+    for (const image of images) {
+      await WTPpage.awaitPyodideReady();
+      // Subscribe before running so a fast response cannot be missed.
+      const fileName = image.value.split("/").pop()!;
+      const loaded = page
+        .waitForResponse((r) => r.url().includes(fileName), { timeout: 20000 })
+        .catch(() => null);
+      await WTPpage.updateEditorContent(`
+from gpanel import *
+makeGPanel()
+image("${image.value}", 0, 0)
+    `);
+      await WTPpage.runCode();
+      await WTPpage.execDone();
+      await loaded;
+      await WTPpage.awaitCanvasStable();
+      await expect(WTPpage.canvas).toHaveScreenshot(`image${image.type}.png`);
+    }
+  });
+  // Draws a 201x201 grid - 40k fillCircle calls - so it legitimately needs
+  // longer than the default budget, and the fixture helpers it waits on
+  // (execDone) allow up to 180s themselves; without a matching test timeout
+  // the test is killed before its own wait can ever succeed.
+  test("no moving dots test @slow", async ({ page }) => {
+    test.setTimeout(240000);
     await WTPpage.awaitPyodideReady();
     await WTPpage.updateEditorContent(`
 from gpanel import *
@@ -355,5 +398,112 @@ while x <= 100:
     await WTPpage.runCode();
     await WTPpage.execDone();
     await expect(WTPpage.canvas).toHaveScreenshot("noMovingDots.png");
+  });
+  // Runs, aborts and reruns a gpanel program, then drags the mouse. This used
+  // to hang: stop could not interrupt a gpanel program idling in mainloop()
+  // (see stop_requested() in async_parser.py). Deliberately left on the
+  // default timeout so a regression there fails fast rather than sitting for
+  // minutes - it completes in well under 10s when abort works.
+  test("no zero division error on rerun", async ({ page }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gpanel import *
+
+def onMouseDragged(x, y):
+    move(x, y)
+    fillCircle(10)
+
+def onMousePressed(x, y):
+    setColor("red")
+
+makeGPanel(0, 600, 0, 600, mousePressed = onMousePressed, mouseDragged = onMouseDragged)
+bgColor("white")
+print("gpanel ready")
+        `);
+
+    await WTPpage.runCode();
+    await WTPpage.waitForOutput("gpanel ready");
+    await WTPpage.abortCode();
+    await WTPpage.waitUntilIdle();
+    await WTPpage.runCode();
+    await WTPpage.waitForOutput("gpanel ready");
+
+    const box = (await WTPpage.canvas.boundingBox())!;
+    await page.mouse.move(box.x + 50, box.y + 50);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 150, box.y + 150);
+    await page.mouse.up();
+
+    await page.waitForTimeout(1000);
+    await expect(WTPpage.canvas).toHaveScreenshot("noZeroDivisionError.png");
+  }); // <-- this closing bracket was missing
+
+  test("image scales with panel size", async ({ page }) => {
+    const viewports = [
+      { width: 800, height: 600 },
+      { width: 1400, height: 900 },
+    ];
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+
+      await WTPpage.awaitPyodideReady();
+      await WTPpage.updateEditorContent(`
+from gpanel import *
+makeGPanel()
+image("sprites/pony_1.gif", 0, 0)
+    `);
+
+      await WTPpage.runCode();
+      await WTPpage.execDone();
+      await expect(WTPpage.canvas).toHaveScreenshot(
+        `imageScaled${viewport.width}.png`,
+      );
+    }
+  });
+
+  test("pixel and user coordinate conversion", async () => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gpanel import *
+makeGPanel(-1, 1, -1, 1)
+w = toUserWidth(2)
+ok = (w == 600 and abs(toWindowWidth(31) - 31 / 300) < 1e-9
+      and toUserX(-1) == 0 and toUserX(1) == w
+      and toUserY(1) == 0 and toUserY(-1) == toUserHeight(2) == w
+      and abs(toWindowX(w) - 1) < 1e-6 and abs(toWindowY(0) - 1) < 1e-6
+      and abs(toWindowWidth(w) - 2) < 1e-6 and abs(toWindowHeight(w) - 2) < 1e-6)
+print("conversions ok" if ok else "conversions wrong")
+`);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await WTPpage.checkOutput("conversions ok");
+  });
+
+  test("sprite with pixel sized offset in an animation loop", async ({
+    page,
+  }) => {
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+from gpanel import *
+from time import sleep
+
+makeGPanel(-1, 1, -1, 1)
+enableRepaint(False)
+img = getImage("sprites/marble.png")
+s = toWindowWidth(31)
+y = 0.8
+for i in range(100):
+    clear()
+    line(0, 1, 0, y)
+    image(img, -s, y - s)
+    repaint()
+    y -= 0.005
+    sleep(0.01)
+print("done")
+`);
+    await WTPpage.runCode();
+    await WTPpage.waitForOutput("done");
+    await WTPpage.checkOutput("done");
   });
 });

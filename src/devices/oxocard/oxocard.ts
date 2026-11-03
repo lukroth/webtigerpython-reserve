@@ -24,6 +24,7 @@ export class oxocard implements DeviceInterface {
   public ready?: boolean | undefined = false;
   public abortConnect?: (x: unknown) => void;
   public connectIcon = "wifi";
+  public reportsReadiness = true;
   public async sendRequestHandler() {
     let nanoPyCode =
       'deviceID = "' +

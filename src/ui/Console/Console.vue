@@ -92,16 +92,6 @@ export default defineComponent({
     const tab = ref(1);
     const { darkMode, debugMode, execState } = storeToRefs(appStateStore());
 
-    // Function to update the z-index of all leader lines
-    const updateLeaderLineZIndex = (zIndex: number) => {
-      nextTick(() => {
-        const leaderLines = document.querySelectorAll(".leader-line");
-        leaderLines.forEach((line) => {
-          (line as HTMLElement).style.zIndex = zIndex.toString();
-        });
-      });
-    };
-
     // Function to trigger a scroll event on the scroll container with a delay
     const triggerScrollEvent = () => {
       setTimeout(() => {
@@ -118,9 +108,8 @@ export default defineComponent({
     const onTabClick = (tabValue: number) => {
       tab.value = tabValue;
 
-      // Ensure the lines are updated after switching tabs
+      // Ensure update after switching tabs
       setTimeout(() => {
-        updateLeaderLineZIndex(tabValue === 1 ? -1 : 900);
         if (tabValue === 2) {
           triggerScrollEvent(); // Trigger scroll event when clicking on "Debugger"
         }

@@ -88,7 +88,17 @@ from .gpanel import (
     addStatusBar,
     setStatusText,
     windowPosition,
-    drawPanelGrid
+    drawPanelGrid,
+    image,
+    getImage,
+    toWindowX,
+    toWindowY,
+    toWindowWidth,
+    toWindowHeight,
+    toUserX,
+    toUserY,
+    toUserWidth,
+    toUserHeight
 )
 from TigerPython import (
     getRandomX11Color,

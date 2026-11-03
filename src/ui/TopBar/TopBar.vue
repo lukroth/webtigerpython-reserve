@@ -14,10 +14,16 @@
           v-if="window.location.href.includes('test.')"
           className="text-subtitle-2 text-red"
         >
-          Internal beta version. Not suited for teaching
+          {{ $t("top-bar.beta-warning") }}
+        </div>
+        <div
+          v-else-if="window.location.href.includes('exp.')"
+          className="text-subtitle-2 text-red"
+        >
+          {{ $t("top-bar.experimental-warning") }}
         </div>
         <div v-else-if="!vanillaPython" className="text-subtitle-2">
-          TigerJython for the Web
+          {{ $t("top-bar.tagline") }}
         </div>
       </div>
     </v-app-bar-title>
@@ -49,7 +55,8 @@ import { defineComponent } from "vue";
 
 import { appStateStore } from "@/appStateStore";
 import { deviceStore } from "@/devices/deviceStore";
-import { exportCodeConfigLink } from "@/utils";
+import { createFileSystemShareLink } from "@/fileSystemLinkSharing";
+import { copyLinkToClipboard } from "@/utils";
 import { alertStore } from "../Alerts/alertStore";
 import { codeStore } from "../Editor/codeStore";
 import { userInputStore } from "../UserInput/userInputStore";
@@ -65,13 +72,13 @@ export default defineComponent({
     const { currentDeviceName } = storeToRefs(deviceStore());
 
     async function copyUrlToClipboard() {
-      let link = await exportCodeConfigLink();
-      navigator.clipboard.writeText(link).then(() => {
-        alertStore().showAlert("success", "top-bar.share-code-success");
-        if (link.length > 8192) {
-          alertStore().showAlert("warning", "top-bar.share-code-warning");
-        }
-      });
+      const linkPromise = createFileSystemShareLink();
+      await copyLinkToClipboard(linkPromise);
+      const link = await linkPromise;
+      alertStore().showAlert("success", "top-bar.share-code-success");
+      if (link.length > 8192) {
+        alertStore().showAlert("warning", "top-bar.share-code-warning");
+      }
     }
     async function reportBug() {
       try {

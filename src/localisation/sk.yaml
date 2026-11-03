@@ -1,6 +1,7 @@
 # Translations for WebTP's GUI
 top-bar:
   start-button-hover: Spusti
+  no-python-file: Žiadny súbor Pythonu nie je k dispozícii na spustenie
   stop-button-hover: Zastav
   export-button-hover: Exportovať kód
   connect-button-usb-hover: Spojiť sa s USB zariadením
@@ -38,7 +39,6 @@ options-bar:
     mobile-no-canvas: Mobilné bez plátna
   info-page: Informácie
   add-file: Pridať ďalší súbor
-  clear-files: Vyčistiť dodatočné súbory
   clear-files-confirm: "Ste si istí, že chcete odstrániť ďalšie súbory? Túto akciu nie je možné zrušiť."
   voice-assistant: Hlasový asistent
   voice-velocity: Rýchlosť reči
@@ -78,12 +78,19 @@ info-page:
   contact:
     title: Kontakt
     text: "Prosím pošlite Vašu spätnú väzbu a návry na nasledovnú e-mailovú adresu: contact (at) tigerpython.ch"
-  credits:
-    title: Kredit
+  libraries:
+    title: Knižnice
+    view-licenses: Zobraziť licencie tretích strán
+    licenses-dialog-title: Licencie tretích strán
+    filter: Filter
+    loading: Načítava sa…
+    no-license-file: V balíku sa nenašiel žiadny licenčný súbor.
+  contributors:
+    title: Prispievatelia
   copyright:
     title: Copyright
     text: |
-      Aplikáciu aktívne vyvíja ABZ ETH Zürich. Používanie aplikácie je bezplatné. Zdrojový kód je [dostupný tu](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) a je publikovaný pod licenciou Mozilla Public License v2.
+      Aplikáciu aktívne vyvíja ABZ ETH Zürich. Používanie aplikácie je bezplatné. Zdrojový kód je [dostupný tu](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core) a je publikovaný pod licenciou Mozilla Public License v2.
 
 canvas:
   canvas: Plátno
@@ -99,10 +106,23 @@ tutorial:
   lang-not-available: Dokumentácia nie je k dispozícii v tomto jazyku
 
 UI-error:
+  file-name-empty: "Názov súboru nemôže byť prázdny."
+  file-name-invalid-chars: "Názov súboru nemôže obsahovať / \\ : * ? \" < > {'|'}"
+  file-name-reserved: "To nie je platný názov súboru."
+  file-name-too-long: "Názov súboru je príliš dlhý (max. 255 znakov)."
+  folder-name-empty: "Názov priečinka nemôže byť prázdny."
+  folder-name-invalid-chars: "Názov priečinka nemôže obsahovať / \\ : * ? \" < > {'|'}"
+  folder-name-reserved: "To nie je platný názov priečinka."
+  folder-name-too-long: "Názov priečinka je príliš dlhý (max. 255 znakov)."
   file-type-error: Môžu sa použiť iba pythonové súbory
   file-upload-failed: Nepodarilo sa nahrať súbor
 
 UI-dialog:
+  editor-placeholder-text: "Sem napíš svoj text ..."
+  editor-placeholder-csv: "Sem napíš obsah CSV ..."
+  editor-placeholder-markdown: "Sem napíš obsah Markdown ..."
+  editor-placeholder: "Sem napíš svoj kód ..."
+  enter-folder-name: "Zadajte meno priečinka"
   bug-report-title: Oznámenie o chybe
   bug-report-description: Popíšte, čo ste chceli spraviť. Potom popíšte, čo ste očakávali, že sa stane a čo sa naozaj stalo. Ak chcete dostatávať informácie o tejto chybe, prosím uveďťe aj vašu emailovú adresu. Kód a záznamy z konzoly budú pripojené k tomuto oznámeniu.
   bug-report-title-tag: Nadpis

@@ -1,6 +1,7 @@
 import turtle as pythonturtle
 import random
 import math
+import sys
 from typing import Callable
 import inspect
 from types import NoneType
@@ -16,6 +17,7 @@ class ScreenObject:
 
     def __init__(self) -> NoneType:
         self._pythonturtleScreen = pythonturtle.Screen()
+        self._pythonturtleScreen.mode("logo")
 
     def onkey(self, fun: Callable[[str], NoneType], key: str = None):
         pythonturtle.onkey(fun, key)
@@ -99,9 +101,6 @@ def TurtleFrame(mousePressed: Callable[[], None] = None, mouseClicked: Callable[
         pythonturtle.ondrag(mouseDragged)
     return Screen()
 
-
-def sendBlobImage():
-    pythonturtle.sendBlobImage()
 
 # Event decorators
 
@@ -376,7 +375,18 @@ class GTurtle:
         return self.setPenColor(color)
 
     def clone(self):
-        return self.turtle.clone()
+        '''
+        Create and return a clone of this GTurtle. The new GTurtle has the same
+        position, heading, color, pen state etc. as the original.
+        '''
+        cloned_raw = self.turtle.clone()
+        new_gturtle = GTurtle(python_turtle=cloned_raw)
+        new_gturtle._penDown = self._penDown
+        new_gturtle._hidden = self._hidden
+        new_gturtle._speed = self._speed
+        new_gturtle._fontSize = self._fontSize
+        new_gturtle._fontName = self._fontName
+        return new_gturtle
 
     def direction(self, x: int, y: int = None):
         return self.turtle.towards(x, y)
@@ -466,10 +476,12 @@ class GTurtle:
         raise NotImplementedError()
 
     def setFramePosition(self, x: int, y: int):
-        raise NotImplementedError()
+        print("setFramePosition is ignored in WebTigerPython, the turtle window has a fixed position.")
+        return self
 
     def setFramePositionCenter(self, *args):
-        raise NotImplementedError()
+        print("setFramePositionCenter is ignored in WebTigerPython, the turtle window has a fixed position.")
+        return self
 
     def setPlaygroundSize(self, x, y, *args):
         pythonturtle.screensize(x, y)
@@ -484,7 +496,9 @@ class GTurtle:
     def distance(self, x: int, y: int = None):
         return self.turtle.distance(x, y)
 
-    def towards(self, x: int, y: int = None):
+    def towards(self, x, y: int = None):
+        if isinstance(x, GTurtle):
+            return self.turtle.towards(x.getX(), x.getY())
         return self.turtle.towards(x, y)
 
     def setRandomHeading(self, *args):
@@ -556,15 +570,16 @@ def makeTurtle(shapeOrColor='turtle', *,  mousePressed: Callable[[], None] = Non
     reset()
     TurtleFrame(mousePressed, mouseClicked, mouseReleased,
                 mouseDragged, mouseMoved, keyPressed)
-    try:
-        pythonturtle.Turtle(shapeOrColor)
-    except:
+    pTurtle = pythonturtle.Turtle('turtle')
+    if shapeOrColor != 'turtle':
         try:
-            pythonturtle.color(shapeOrColor)
-        except:
-            raise ValueError(
-                "Invalid shape or color. Use a valid turtle shape or color.")
-    pTurtle = pythonturtle.turtles()[0]
+            pTurtle.shape(shapeOrColor)
+        except NameError:
+            try:
+                pTurtle.fillcolor(shapeOrColor)
+            except:
+                raise ValueError(
+                    "Invalid shape or color. Use a valid turtle shape or color.")
     GTurtle._pen = GTurtle(pTurtle)
     return GTurtle._pen
 

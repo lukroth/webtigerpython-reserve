@@ -1,22 +1,31 @@
 <template>
   <v-app style="overflow: hidden">
-    <v-layout>
+    <!-- Show router-view for OAuth callback route -->
+    <router-view v-if="isOAuthRoute" />
+
+    <!-- Normal app layout for all other routes -->
+    <v-layout v-else>
       <TopBar />
       <OptionsDrawer />
       <v-main style="height: 100dvh">
         <MainWindow></MainWindow>
       </v-main>
     </v-layout>
-    <UserInput />
-    <Infopage />
-    <ConsentForm />
+    <UserInput v-if="!isOAuthRoute" />
+    <GitInfo v-if="!isOAuthRoute" />
+    <GitChangesConfirm v-if="!isOAuthRoute" />
+    <Infopage v-if="!isOAuthRoute" />
+    <ConsentForm v-if="!isOAuthRoute" />
   </v-app>
 </template>
 
 <script lang="ts">
-import { defineComponent } from "vue";
+import { computed, defineComponent } from "vue";
+import { useRoute } from "vue-router";
 import ConsentForm from "./ui/ConsentForm.vue";
-import Infopage from "./ui/Infopage.vue";
+import GitChangesConfirm from "./ui/GitWindows/GitChangesConfirm.vue";
+import GitInfo from "./ui/GitWindows/GitInfo.vue";
+import Infopage from "./ui/Infopage/Infopage.vue";
 import MainWindow from "./ui/MainWindow.vue";
 import OptionsDrawer from "./ui/OptionsDrawer/OptionsDrawer.vue";
 import TopBar from "./ui/TopBar/TopBar.vue";
@@ -26,10 +35,24 @@ export default defineComponent({
   components: {
     MainWindow,
     UserInput,
+    GitInfo,
+    GitChangesConfirm,
     TopBar,
     OptionsDrawer,
     Infopage,
     ConsentForm,
+  },
+  setup() {
+    const route = useRoute();
+
+    // Check if we're on an OAuth route
+    const isOAuthRoute = computed(() => {
+      return route.path.startsWith("/oauth/");
+    });
+
+    return {
+      isOAuthRoute,
+    };
   },
 });
 // Make popup windows draggable

@@ -55,8 +55,8 @@
 </template>
 
 <script lang="ts">
+import { createFileSystemShareLink } from "@/fileSystemLinkSharing";
 import { i18n } from "@/localisation";
-import { exportCodeConfigLink } from "@/utils";
 import { storeToRefs } from "pinia";
 import { defineComponent, ref, Ref } from "vue";
 import { alertStore } from "../Alerts/alertStore";
@@ -64,6 +64,14 @@ import { consoleStore } from "../Console/consoleStore";
 import { codeStore } from "../Editor/codeStore";
 import { userInputStore } from "./userInputStore";
 import UserInputTitle from "./UserInputTitle.vue";
+
+// Embedded directly, cross-origin: the backend sends
+// Cross-Origin-Resource-Policy: cross-origin (see WebTP-Captcha's
+// bugreport.php), which is all COEP require-corp needs to allow embedding a
+// cross-origin iframe - it doesn't need the iframe's own page to be
+// cross-origin isolated. The backend's session cookie is SameSite=None;
+// Secure, so its captcha session still works despite being third-party.
+const CAPTCHA_URL = "https://captcha.webtigerpython.ethz.ch/bugreport.php";
 
 export default defineComponent({
   setup() {
@@ -76,7 +84,7 @@ export default defineComponent({
 
     const confirmed: Ref<boolean> = ref(false);
 
-    const captchaUrl = ref(`${import.meta.env.VITE_CAPTCHA_URL}`);
+    const captchaUrl = ref(CAPTCHA_URL);
 
     let onConfirm = function (value: string): void {
       confirmed.value = true;
@@ -100,23 +108,23 @@ export default defineComponent({
         "\n```" +
         "\n\n" +
         "Link\n" +
-        (await exportCodeConfigLink(true)) +
+        (await createFileSystemShareLink()) +
         "\n\n" +
         inputEmail.value;
       let captcha = inputCaptcha.value;
+      // Base is required here: CAPTCHA_URL is a same-origin relative path,
+      // and `new URL()` throws on a relative string with no base.
+      const captchaOrigin = new URL(CAPTCHA_URL, window.location.href).origin;
       iframeRef.value.contentWindow.postMessage(
         {
           title,
           description,
           captcha,
         },
-        new URL(`${import.meta.env.VITE_CAPTCHA_URL}`).origin + "/*",
+        captchaOrigin + "/*",
       );
       const listener = function (event: any) {
-        if (
-          event.data == "success" &&
-          event.origin == new URL(`${import.meta.env.VITE_CAPTCHA_URL}`).origin
-        ) {
+        if (event.data == "success" && event.origin == captchaOrigin) {
           InputTitleText.value = "";
           inputCaptcha.value = "";
           inputEmail.value = "";
@@ -135,6 +143,7 @@ export default defineComponent({
     const notEmpty = [
       (value: any) => {
         if (value) return true;
+        //@ts-ignore
         return i18n.global.t("UI-dialog.not-empty");
       },
     ];

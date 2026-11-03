@@ -21,6 +21,7 @@ from pygame import gfxdraw
 
 from .ggtypechecking import gg_isinstance as isinstance
 from .ggtypechecking import register_type
+from .ggassets import resolve_asset_path
 from .location import Location
 
 """
@@ -180,7 +181,7 @@ class GGBackground:
         """
         Sets the background image from the given path
         """
-        sourceImage = pygame.image.load(imagePath)
+        sourceImage = pygame.image.load(resolve_asset_path(imagePath))
         if sourceImage is None:
             self.gameGrid.fail("Failed to load background image from path\n" + imagePath
                                + "\nApplication will terminate.")

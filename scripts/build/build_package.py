@@ -33,8 +33,10 @@ import subprocess
 import sys
 import tempfile
 import fnmatch
+import re
 import time
 import datetime
+import ssl
 from pathlib import Path
 from contextlib import contextmanager
 
@@ -84,6 +86,117 @@ def asyncify_package(package):
                     shutil.copy2(src_file, dest_file)
 
         yield tmp_dir_path
+
+
+# ---------------------------------------------------------------------------
+# pygame examples
+# ---------------------------------------------------------------------------
+
+# Pinned to a commit rather than a branch: these examples are asserted against
+# screenshot baselines, so tracking pygame's main would let an upstream edit
+# break the build with no change on our side.
+PYGAME_REF = "85fda3f719d437cf27106afae8c890e6b88ba5f5"
+# jsDelivr rather than raw.githubusercontent.com - a CDN with no per-IP rate
+# limit, which matters when every CI build fetches the whole set.
+PYGAME_BASE_URL = f"https://cdn.jsdelivr.net/gh/pygame/pygame@{PYGAME_REF}/examples"
+
+
+def _tls_context():
+    """SSL context that trusts certifi's roots.
+
+    The python.org framework builds used on the macOS runners ship no CA
+    bundle - OpenSSL there has an empty trust store unless someone runs
+    "Install Certificates.command" - so urllib fails every HTTPS fetch with
+    CERTIFICATE_VERIFY_FAILED. certifi comes in with requests, which is
+    already in requirements.txt. Falling back to None keeps the system
+    default where that works, as on the Linux runners.
+    """
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return None
+PYGAME_EXAMPLES_DIR = os.path.join("src", "python", "pygame_examples")
+# The data an example loads at runtime. Not derived from a directory listing:
+# that needs GitHub's rate-limited API, and only these are actually used.
+PYGAME_EXAMPLE_DATA = [
+    "player1.gif", "explosion1.gif", "alien1.gif", "alien2.gif", "alien3.gif",
+    "bomb.gif", "shot.gif", "background.gif", "boom.wav", "car_door.wav",
+    "house_lo.wav", "arraydemo.bmp",
+]
+
+
+def read_supported_examples():
+    """The example names overrides.py is prepared to patch in.
+
+    Parsed straight out of pygame_example_list so the set of examples has one
+    definition; importing overrides.py here isn't possible, it pulls in the
+    whole Pyodide runtime.
+    """
+    import ast
+    source = Path("src/python/runner/overrides.py").read_text()
+    for node in ast.walk(ast.parse(source)):
+        if (isinstance(node, ast.Assign)
+                and any(getattr(t, "id", None) == "pygame_example_list"
+                        for t in node.targets)):
+            return [el.value for el in node.value.elts]
+    raise RuntimeError("pygame_example_list not found in overrides.py")
+
+
+def fetch_pygame_examples():
+    """Downloads pygame's examples so they can ship inside the package.
+
+    They used to be fetched in the browser at runtime - the source in
+    patch_pygame_example(), the data separately by the asset loader - which
+    made running an example depend on a third-party host being reachable from
+    wherever the app happened to be running. That was not reliably true from
+    CI. Fetching at build time keeps them out of the repo while still letting
+    the app work with no network at all.
+    """
+    import urllib.request
+
+    marker = os.path.join(PYGAME_EXAMPLES_DIR, ".fetched")
+    if os.path.exists(marker) and Path(marker).read_text().strip() == PYGAME_REF:
+        print("pygame examples already fetched for", PYGAME_REF[:8])
+        return
+
+    print("fetching pygame examples at", PYGAME_REF[:8])
+    shutil.rmtree(PYGAME_EXAMPLES_DIR, ignore_errors=True)
+    os.makedirs(os.path.join(PYGAME_EXAMPLES_DIR, "data"), exist_ok=True)
+
+    def download(url, dest):
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(
+                        url, timeout=30, context=_tls_context()) as response:
+                    Path(dest).write_bytes(response.read())
+                return
+            except Exception as e:
+                if attempt == 2:
+                    raise RuntimeError(f"failed to fetch {url}: {e}")
+                time.sleep(2 * (attempt + 1))
+
+    for name in read_supported_examples():
+        download(f"{PYGAME_BASE_URL}/{name}.py",
+                 os.path.join(PYGAME_EXAMPLES_DIR, f"{name}.py"))
+    for name in PYGAME_EXAMPLE_DATA:
+        download(f"{PYGAME_BASE_URL}/data/{name}",
+                 os.path.join(PYGAME_EXAMPLES_DIR, "data", name))
+
+    init_doc = "\n".join([
+        '"""pygame examples, fetched at build time by build_package.py.',
+        "",
+        "Not checked in - see fetch_pygame_examples() for why they are",
+        "bundled rather than fetched by the browser at runtime.",
+        "",
+        f"Upstream: https://github.com/pygame/pygame/tree/{PYGAME_REF}/examples",
+        "(LGPL-2.1)",
+        '"""',
+        "",
+    ])
+    Path(os.path.join(PYGAME_EXAMPLES_DIR, "__init__.py")).write_text(init_doc)
+    Path(marker).write_text(PYGAME_REF)
+    print("pygame examples fetched")
 
 
 def create_package(tar_package_name, packages, asyncify_packages, dependencies, exclude_dependencies):
@@ -190,7 +303,10 @@ def install_dependencies(packages, out_dir):
     except:
         existing_packages = []
     for p in packages:
-        package_matches = fnmatch.filter(existing_packages, p + "*")
+        # strip version specifiers (e.g. "libcst<=1.8.3" -> "libcst") so already-installed
+        # pinned dependencies are recognized instead of being reinstalled on every build
+        base_name = re.split(r"[<>=!~\[; ]", p, 1)[0]
+        package_matches = fnmatch.filter(existing_packages, base_name + "*")
         if len(package_matches) == 0:
             needed_packages.append(p)
     if len(needed_packages) == 0:
@@ -255,10 +371,12 @@ def check_tar(tarname, out_dir="."):
 
 
 if __name__ == "__main__":
+    fetch_pygame_examples()
     create_package(
         "python_package",
         ["runner", "gturtle", "TigerPython",
-            "turtle", "gpanel", "debugger", "music", "oxocard", "pyomqtt", "forbiddenfruit", "database1", "rootRobot", "JythonMusic", "gmusic", "java"],
+            "turtle", "gpanel", "debugger", "music", "oxocard", "pyomqtt", "forbiddenfruit", "database1", "rootRobot", "xBot", "JythonMusic", "gmusic", "java",
+            "pygame_examples"],
         ["gamegrid", "soundsystem"],
         ["python_runner", "friendly_traceback", "asyncio",
             "asttokens", "colour", "libcst<=1.8.3", "mido", "regex"],

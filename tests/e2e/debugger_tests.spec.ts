@@ -97,15 +97,55 @@ forward(40)
     await WTPpage.execDone();
     await expect(WTPpage.canvas).toHaveScreenshot("turtleWithBreakpoint.png");
   });
+  test("repeat loop", async ({ page }) => {
+    await WTPpage.updateEditorContent(`
+count = 0
+repeat 3:
+    count += 1
+print(count)
+`);
+    await WTPpage.startDebugger();
+    await WTPpage.nextBreakpoint();
+    await WTPpage.execDone();
+    await WTPpage.waitForOutput("3");
+    await expect(page.getByText("SyntaxError")).toHaveCount(0);
+  });
+
   test("finish the program", async ({ page }) => {
     await WTPpage.updateEditorContent(`
 myarray = [3, 2, 4, 1]
-print(myarray)     
+print(myarray)
 `);
     await WTPpage.startDebugger();
     await WTPpage.debuggerSteps(3);
     await WTPpage.checkOutput(`
 [3, 2, 4, 1]
       `);
+  });
+
+  // A breakpoint inside an imported file (not main.py) - the debugger has to
+  // pause there and then correctly resume execution back across the file
+  // boundary, which the multifile feature could plausibly have disturbed.
+  test("breakpoint inside an imported module", async ({ page }) => {
+    await WTPpage.createFile("lib.py");
+    await WTPpage.updateEditorContent(`
+def add(a, b):
+    result = a + b
+    return result
+`);
+    await WTPpage.toggleBreakpoint(2);
+    await WTPpage.openFile("main.py");
+    await WTPpage.updateEditorContent(`
+from lib import add
+x = add(2, 3)
+print(x)
+`);
+    await WTPpage.startDebugger();
+    await WTPpage.nextBreakpoint();
+    await WTPpage.execDone();
+    // Resumes past the only breakpoint and runs to completion.
+    await WTPpage.nextBreakpoint();
+    await WTPpage.execDone();
+    await WTPpage.checkOutputContains("5");
   });
 });

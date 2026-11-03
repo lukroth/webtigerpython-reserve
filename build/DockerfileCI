@@ -1,0 +1,26 @@
+# Prebaked image for the electron CI jobs.
+#
+# Those jobs used to pull electronuserland/builder:wine from Docker Hub and
+# then apt-install the same ~180 packages on every run - mono-complete alone
+# accounts for most of them, and only the Windows Squirrel maker ever uses it.
+# Baking them in turns that into a single pull from our own registry, which
+# also takes Docker Hub's anonymous pull limits out of the electron path.
+#
+# Rebuild with the build-ci-image job in ci/build-electron.yml (manual). It
+# only needs rebuilding when this file changes or the base image moves.
+FROM electronuserland/builder:wine
+
+RUN apt-get update && \
+  apt-get install --no-install-recommends -y \
+  python3 \
+  python3-pip \
+  python3-venv \
+  dpkg \
+  fakeroot \
+  mono-complete && \
+  rm -rf /var/lib/apt/lists/*
+
+# npm run setup calls plain "python"/"pip"; the base image only has the
+# versioned names.
+RUN ln -sf "$(command -v pip3)" /usr/local/bin/pip && \
+  ln -sf "$(command -v python3)" /usr/local/bin/python

@@ -1,4 +1,4 @@
-import { getAllFilesFS } from "@/file_system/fs_main";
+import { readFileFS } from "@/file_system/fs_main";
 import { pyodideStore } from "@/pyodide/pyodideStore";
 import { consoleStore } from "@/ui/Console/consoleStore";
 import { Midi } from "@tonejs/midi";
@@ -218,6 +218,77 @@ const GM_DRUM_PATCHES = [
   "open_triangle", // 81
 ];
 
+/* ---------- GM percussion (channel 9) one-shot sample playback ---------- */
+// gleitz/midi-js-soundfonts has no percussion kit, so drum one-shots are
+// hosted separately: https://github.com/dev-clemons/midi-js-soundfont-drums
+const DRUM_SAMPLE_HOST =
+  "https://dev-clemons.github.io/midi-js-soundfont-drums/samples/";
+const DRUM_MIDI_BASE = 35; // GM_DRUM_PATCHES[0] corresponds to MIDI note 35
+
+const drumBufferCache = new Map<number, Promise<Tone.ToneAudioBuffer>>();
+const activeDrumPlayers = new Set<Tone.Player>();
+
+function stopAllDrumPlayers() {
+  for (const player of activeDrumPlayers) {
+    player.stop();
+  }
+}
+
+function loadDrumBuffer(
+  note: number,
+): Promise<Tone.ToneAudioBuffer> | undefined {
+  const name = GM_DRUM_PATCHES[note - DRUM_MIDI_BASE];
+  if (!name) return undefined;
+
+  let buffer = drumBufferCache.get(note);
+  if (!buffer) {
+    buffer = Tone.ToneAudioBuffer.fromUrl(`${DRUM_SAMPLE_HOST}${name}.wav`);
+    drumBufferCache.set(note, buffer);
+  }
+  return buffer;
+}
+
+// plays one drum hit as an independent one-shot voice, so multiple drum
+// sounds (e.g. kick + hihat) can overlap freely, unlike the single-slot
+// per-channel synths used for melodic instruments
+async function triggerDrumNote(
+  note: number,
+  velocity: number = 100,
+  when: number = Tone.now(),
+  pan: number = 64,
+) {
+  const bufferPromise = loadDrumBuffer(note);
+  if (!bufferPromise) {
+    console.warn(`no GM drum patch defined for MIDI note ${note}`);
+    return;
+  }
+
+  let buffer: Tone.ToneAudioBuffer;
+  try {
+    buffer = await bufferPromise;
+  } catch (error) {
+    console.error(`failed to load drum sample for note ${note}:`, error);
+    return;
+  }
+
+  const panNode = Tone.getContext().createStereoPanner();
+  panNode.pan.value = (pan / 127) * 2 - 1;
+  const volNode = new Tone.Volume((velocity / 127) * 60 - 60);
+  const player = new Tone.Player(buffer);
+  player.chain(volNode, panNode, Tone.getDestination());
+  activeDrumPlayers.add(player);
+
+  player.onstop = () => {
+    activeDrumPlayers.delete(player);
+    player.dispose();
+    volNode.dispose();
+    panNode.disconnect();
+  };
+  player.start(when);
+}
+
+/* -------- end of GM percussion sample playback -------- */
+
 /* ---------- for instument samples -------- */
 
 interface ISynth {
@@ -326,25 +397,20 @@ async function tryLoadInstrument(
 }
 
 async function loadSFInstrument(program: number, channel: number) {
+  if (channel === 9) {
+    // GM percussion: there's no single "instrument" to select here -- each
+    // note picks its own one-shot sample via loadDrumBuffer/triggerDrumNote.
+    return;
+  }
+
   // if already loaded:
   if (loadedProgForChannel.get(channel) === program && channelSynths[channel]) {
     return;
   }
 
-  // pick the right GM_PATCH array based on MIDI channel, as channel 9 -> reserved for drums
   let name: string | undefined;
-  if (channel === 9) {
-    // drums on channel 9
-    const drumIndex = program - 35; // GM drums start at MIDI note 35
-    console.log(drumIndex);
-    if (drumIndex >= 0 && drumIndex < GM_DRUM_PATCHES.length) {
-      name = GM_DRUM_PATCHES[drumIndex];
-    }
-  } else {
-    // regular instrument
-    if (program >= 0 && program < GM_PATCHES.length) {
-      name = GM_PATCHES[program];
-    }
+  if (program >= 0 && program < GM_PATCHES.length) {
+    name = GM_PATCHES[program];
   }
 
   if (!name) throw new Error(`no GM patch defined for ${program}`);
@@ -369,9 +435,15 @@ async function loadSFInstrument(program: number, channel: number) {
 async function prepareInstrumentsForMidi(midiData: any) {
   // get the program (=instrument) and channel fro each channel
   const needed = new Set<string>();
+  const drumNotes = new Set<number>();
   for (const track of midiData.tracks) {
-    const prog = track.instrument?.number ?? 0; // 0 as default for instr and channel
     const ch = track.channel ?? 0;
+    if (ch === 9) {
+      // percussion: preload the individual drum samples this track uses
+      track.notes.forEach((n: any) => drumNotes.add(n.midi));
+      continue;
+    }
+    const prog = track.instrument?.number ?? 0; // 0 as default for instr and channel
     needed.add(`${ch},${prog}`);
   }
 
@@ -380,6 +452,12 @@ async function prepareInstrumentsForMidi(midiData: any) {
     const [ch, prog] = pair.split(",").map(Number);
     await loadSFInstrument(prog, ch);
   }
+
+  await Promise.all(
+    Array.from(drumNotes)
+      .map((note) => loadDrumBuffer(note))
+      .filter((p): p is Promise<Tone.ToneAudioBuffer> => !!p),
+  );
 }
 
 async function triggerAttackWhenReady(
@@ -917,6 +995,10 @@ async function playMidiInternal(bytes: ArrayLike<number>, loop = false) {
 
   // schedule them on the Transport
   midiPart = new Tone.Part((time, { ch, note }) => {
+    if (ch === 9) {
+      triggerDrumNote(note.midi, note.velocity * 127, time);
+      return;
+    }
     const synth = channelSynths[ch] || channelSynths[0];
     synth.triggerAttackRelease(
       note.name,
@@ -978,6 +1060,7 @@ export const musicStore = defineStore("musicStore", () => {
     for (let c = 0; c < 16; c++) {
       channelSynths[c].releaseAll();
     }
+    stopAllDrumPlayers();
   }
 
   async function ensureInstrumentLoaded(
@@ -1646,25 +1729,18 @@ export const musicStore = defineStore("musicStore", () => {
         );
 
         const midi = new Midi(bytes);
-
-        const channelProgramMap = new Map<number, number>();
-        midi.tracks.forEach((track) => {
-          const ch = track.channel ?? 0;
-          const prog = track.instrument?.number ?? 0;
-          channelProgramMap.set(ch, prog);
-        });
-
-        // for soundfont loading (if needed)
-        for (const [ch, prog] of channelProgramMap.entries()) {
-          if (loadedProgForChannel.get(ch) !== prog) {
-            await loadSFInstrument(prog, ch);
-          }
-        }
+        await prepareInstrumentsForMidi(midi);
 
         // respect notes' channels
         const now = Tone.now() + 0.5;
         midi.tracks.forEach((track) => {
           const ch = track.channel ?? 0;
+          if (ch === 9) {
+            track.notes.forEach((note) => {
+              triggerDrumNote(note.midi, note.velocity * 127, note.time + now);
+            });
+            return;
+          }
           const synth = channelSynths[ch];
           track.notes.forEach((note) => {
             synth?.triggerAttackRelease(
@@ -1701,25 +1777,18 @@ export const musicStore = defineStore("musicStore", () => {
       case "playMidiNoSave": {
         const bytes = params[1] as ArrayLike<number>;
         const midi = new Midi(bytes);
-        const channelProgramMap = new Map<number, number>();
-
-        midi.tracks.forEach((track) => {
-          const ch = track.channel ?? 0;
-          const prog = track.instrument?.number ?? 0;
-          channelProgramMap.set(ch, prog);
-        });
-
-        // for soundfont loading (if needed)
-        for (const [ch, prog] of channelProgramMap.entries()) {
-          if (loadedProgForChannel.get(ch) !== prog) {
-            await loadSFInstrument(prog, ch);
-          }
-        }
+        await prepareInstrumentsForMidi(midi);
 
         // respect notes' channels
         const now = Tone.now() + 0.5;
         midi.tracks.forEach((track) => {
           const ch = track.channel ?? 0;
+          if (ch === 9) {
+            track.notes.forEach((note) => {
+              triggerDrumNote(note.midi, note.velocity * 127, note.time + now);
+            });
+            return;
+          }
           const synth = channelSynths[ch];
           track.notes.forEach((note) => {
             synth!.triggerAttackRelease(
@@ -1760,10 +1829,6 @@ export const musicStore = defineStore("musicStore", () => {
 
       /* ----- AudioSample cases ----- */
       case "createAudioSample": {
-        const files = await getAllFilesFS();
-        const fileContent = files[params[1]];
-        //console.log("audiosample file content fetched:", fileContent);
-
         // file name used as key
         const fileKey = params[1];
 
@@ -1772,13 +1837,19 @@ export const musicStore = defineStore("musicStore", () => {
           return fileKey;
         }
 
-        // else -> create new
-        if (
-          fileContent &&
-          fileContent.data &&
-          fileContent.data instanceof Blob
-        ) {
-          const blob = fileContent.data as Blob;
+        // Look up just this one file, rather than fetching and decoding the
+        // whole workspace to find it - readFileFS("bytes") also returns a
+        // real Blob for binary content, unlike the old getAllFilesFS()-based
+        // lookup this replaced (which force-decoded every file as UTF-8
+        // text, so the Blob branch below could never actually match).
+        let blob: Blob | null = null;
+        try {
+          blob = (await readFileFS(fileKey, "bytes")).blob;
+        } catch {
+          // Not a workspace file - params[1] is used directly as a URL below.
+        }
+
+        if (blob) {
           const dataUrl = await blobToDataURL(blob);
           const sample = new AudioSampleFuncts(
             dataUrl,
@@ -1792,13 +1863,8 @@ export const musicStore = defineStore("musicStore", () => {
           //console.log("createAudioSample:", fileKey, "using data url");
           return fileKey;
         } else {
-          //console.warn("filecontent missing or invalid; using fallback url");
-          const actualUrl =
-            typeof fileContent?.data === "string"
-              ? fileContent.data
-              : params[1];
           const sample = new AudioSampleFuncts(
-            actualUrl,
+            params[1],
             params[2],
             params[3],
             params[4],
@@ -2075,6 +2141,10 @@ export const musicStore = defineStore("musicStore", () => {
       case "noteOn": {
         // ['noteOn', midi, vel?, ch?, pan?]
         const [, noteOrMidi, vel = 100, ch = 0, pan = 64] = params;
+        if (ch === 9) {
+          await triggerDrumNote(noteOrMidi, vel, Tone.now(), pan);
+          break;
+        }
         const noteName =
           typeof noteOrMidi === "number"
             ? Tone.Frequency(noteOrMidi, "midi").toNote()
@@ -2091,10 +2161,11 @@ export const musicStore = defineStore("musicStore", () => {
       case "noteOff": {
         // ['noteOff', midi, ch?]
         const [, midi, ch = 0] = params;
+        if (ch === 9) {
+          // percussion one-shots play their natural length; nothing to release
+          break;
+        }
         const noteName = Tone.Frequency(midi, "midi").toNote();
-
-        // ensure SF sample loaded for current override program
-        const prog = userOverrideProg.get(ch) ?? 0;
 
         channelSynths[ch].triggerRelease(noteName);
         break;
@@ -2103,12 +2174,16 @@ export const musicStore = defineStore("musicStore", () => {
       case "note": {
         // ['note', midi, startMs, durMs, vel?, ch?, pan?]
         const [, midi, start, dur, vel = 100, ch = 0, pan = 64] = params;
+        const when = Tone.now() + start / 1000;
+        if (ch === 9) {
+          await triggerDrumNote(midi, vel, when, pan);
+          break;
+        }
         const name = Tone.Frequency(midi, "midi").toNote();
 
         const prog = userOverrideProg.get(ch) ?? 0;
         await loadSFInstrument(prog, ch);
 
-        const when = Tone.now() + start / 1000;
         channelPanNodes[ch].pan.value = (pan / 127) * 2 - 1;
         channelVolumeNodes[ch].volume.value = (vel / 127) * 60 - 60;
         channelSynths[ch].triggerAttackRelease(name, dur / 1000, when);
@@ -2116,6 +2191,7 @@ export const musicStore = defineStore("musicStore", () => {
       }
       case "allNotesOff": {
         for (let c = 0; c < 16; c++) channelSynths[c].releaseAll();
+        stopAllDrumPlayers();
         break;
       }
       /* ─── FREQUENCY VARIANTS cases ─────────────*/

@@ -1,0 +1,374 @@
+# Translations for WebTP's GUI
+top-bar:
+  start-button-hover: प्रोग्राम चलाएँ
+  start-button-hover-runfile: "{file} चलाएँ (पिन की गई रन फ़ाइल)"
+  no-python-file: चलाने के लिए कोई Python फ़ाइल उपलब्ध नहीं है
+  stop-button-hover: प्रोग्राम रोकें
+  export-button-hover: कोड निर्यात करें
+  connect-button-usb-hover: USB डिवाइस को जोड़ें
+  connect-button-bluetooth-hover: ब्लूटूथ डिवाइस को जोड़ें
+  connect-button-serial-port-hover: सीरियल पोर्ट वाले डिवाइस को जोड़ें
+  connect-button-wifi-hover: IoT डिवाइस को जोड़ें
+  flash-button-hover: USB डिवाइस पर फ़्लैश करें
+  disconnect-button-hover: डिवाइस को अलग करें
+  share-code: लिंक से कोड शेयर करें
+  share-code-success: लिंक कॉपी हो गया
+  share-code-warning: लिंक बहुत लंबा है, शायद ब्राउज़र इसे न खोल पाए
+  report-bug: समस्या दर्ज करें
+  debug: डीबग मोड में चलाएँ
+  debug-step: एक कदम आगे
+  debug-breakpoint: अगले ब्रेकपॉइंट पर जाएँ
+  database-remove-hover: डेटाबेस मिटाएँ
+  database-remove-dialog: "क्या आप सच में डेटाबेस मिटाना चाहते हैं? इसे मिटाने के बाद वापस नहीं लाया जा सकता।"
+  beta-warning: आंतरिक बीटा वर्ज़न। पढ़ाने के लिए उपयुक्त नहीं
+  experimental-warning: आंतरिक प्रायोगिक वर्ज़न। पढ़ाने के लिए उपयुक्त नहीं
+  tagline: वेब के लिए TigerJython
+options-bar:
+  device: डिवाइस
+  language: भाषा
+  program-save: प्रोग्राम सहेजें
+  program-load: प्रोग्राम खोलें
+  dark-mode: डार्क मोड
+  error-messages: गलतियाँ आसान भाषा में समझे
+  error-messages-tooltip: |
+    **TigerPython:**\
+    कोड चलाने से पहले उसमें गलतियाँ ढूँढता है और सुझाव देता है। \
+    \
+    **FriendlyTraceback:**\
+    एक लाइब्रेरी जो Python की रनटाइम गलतियों को आसान भाषा में समझाती है।
+  layout:
+    name: लेआउट
+    standard: डिफ़ॉल्ट
+    alt: दूसरा लेआउट
+    no-canvas: कैनवास के बिना
+    mobile: मोबाइल
+    mobile-no-canvas: मोबाइल, कैनवास के बिना
+  info-page: जानकारी
+  add-file: एक और फ़ाइल जोड़ें
+  clear-files-confirm: "क्या आप सच में अतिरिक्त फ़ाइलें मिटाना चाहते हैं? इन्हें मिटाने के बाद वापस नहीं लाया जा सकता।"
+  voice-assistant: ऑडियो सहायता
+  voice-velocity: बोलने की गति
+  advanced-settings: एडवांस्ड सेटिंग्स
+  developer-settings: डेवलपर सेटिंग्स
+  export-config: कॉन्फ़िगरेशन कॉपी करें
+  consent: डेटा संग्रह
+  consent-title: WebTigerPython को बेहतर बनाने में हमारी मदद करें!
+  consent-tooltip:
+    कन्फ़र्म करने पर आप इस बात से सहमत होते हैं कि आपका उपयोग डेटा इकट्ठा किया जाए, जिसमें आपका लिखा
+    कोड और गलतियों के संदेश शामिल हैं। इस डेटा से हम ऐप को बेहतर बनाते हैं, आपके कोडिंग अनुभव को
+    सुधारते हैं और रिसर्च करते हैं। आपका डेटा गुमनाम रखा जाएगा, सुरक्षित रहेगा और किसी और के साथ
+    साझा नहीं किया जाएगा। आप सेटिंग्स में जाकर कभी भी अपनी सहमति वापस ले सकते हैं।
+  wtp-tooltip: |
+    WebEduPy और WebTigerPython, Python प्रोग्रामिंग के लिए दो IDE हैं। WebTigerPython में Python का एक ख़ास रूप (dialect) इस्तेमाल होता है, जो सामान्य Python से दो मुख्य बातों में अलग है
+    - इसमें repeat लूप चलता है
+    - इनपुट अपने-आप सही टाइप में बदल जाते हैं
+  debugger-beta: डीबगर (बीटा)
+  full-traceback: पूरा ट्रेसबैक
+
+info-page:
+  title: WebTigerPython के बारे में जानकारी
+  text: WebTigerPython, Python सीखने वाले विद्यार्थियों के लिए बनाया गया एक आसान प्रोग्रामिंग एनवायरनमेंट है।
+  close: बंद करें
+  links:
+    title: संबंधित सामग्री
+    user-docs: दस्तावेज़
+    python-online: Python प्रोग्रामिंग सीखें
+    iframe: WebTP को iframe के रूप में एम्बेड करें
+    url-arguments: URL पैरामीटर से WebTP को कस्टमाइज़ करें
+    teachers: शिक्षकों के लिए जानकारी
+  features:
+    title: फ़ीचर
+    turtle: Turtle (gturtle और Python turtle)
+    gpanel: gpanel
+    robotics: रोबोटिक्स (micro:bit / calliopemini)
+    errors: गलतियों के बेहतर संदेश (Tiger-Python-Parser / friendly-traceback)
+    pyodide: Pyodide वाले पैकेज, जिनमें matplotlib, numpy और scipy शामिल हैं
+  contact:
+    title: संपर्क
+    text: "कृपया अपने सुझाव इस ई-मेल पर भेजें: contact (at) tigerpython.ch"
+  libraries:
+    title: लाइब्रेरियाँ
+    view-licenses: थर्ड-पार्टी लाइसेंस देखें
+    licenses-dialog-title: थर्ड-पार्टी लाइसेंस
+    filter: छाँटें
+    loading: लोड हो रहा है…
+    no-license-file: पैकेज में कोई लाइसेंस फ़ाइल नहीं मिली।
+  contributors:
+    title: योगदानकर्ता
+  copyright:
+    title: कॉपीराइट
+    text: |
+      इस एप्लिकेशन को ETH Zurich का ABZ सक्रिय रूप से विकसित करता है। इसका उपयोग मुफ़्त है। सोर्स कोड [यहाँ](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core) देखा जा सकता है और यह Mozilla Public License v2 के तहत प्रकाशित है।
+  minor-contributions: छोटे योगदान
+canvas:
+  canvas: कैनवास
+  robotic: रोबोटिक्स
+  image:
+    download: चित्र डाउनलोड करें
+    antialiasing: एंटी-एलियासिंग
+
+tutorial:
+  draganddrop: कोड को एडिटर में खींचकर लाएँ
+  return: पीछे जाएँ
+  404: पेज नहीं मिला
+  lang-not-available: यह दस्तावेज़ इस भाषा में उपलब्ध नहीं है
+
+UI-error:
+  file-name-empty: "फ़ाइल का नाम खाली नहीं हो सकता।"
+  file-name-invalid-chars: "फ़ाइल के नाम में / \\ : * ? \" < > {'|'} का उपयोग नहीं किया जा सकता"
+  file-name-reserved: "यह फ़ाइल नाम मान्य नहीं है।"
+  file-name-too-long: "फ़ाइल का नाम बहुत लंबा है (अधिकतम 255 अक्षर)।"
+  folder-name-empty: "फ़ोल्डर का नाम खाली नहीं हो सकता।"
+  folder-name-invalid-chars: "फ़ोल्डर के नाम में / \\ : * ? \" < > {'|'} का उपयोग नहीं किया जा सकता"
+  folder-name-reserved: "यह फ़ोल्डर नाम मान्य नहीं है।"
+  folder-name-too-long: "फ़ोल्डर का नाम बहुत लंबा है (अधिकतम 255 अक्षर)।"
+  file-type-error: केवल Python फ़ाइलें ही डाली जा सकती हैं
+  file-upload-failed: फ़ाइल अपलोड नहीं हो सकी
+
+UI-dialog:
+  editor-placeholder-text: "यहाँ अपना टेक्स्ट लिखें..."
+  editor-placeholder-csv: "यहाँ CSV डेटा लिखें..."
+  editor-placeholder-markdown: "यहाँ Markdown लिखें..."
+  editor-placeholder: "यहाँ अपना कोड लिखें..."
+  enter-folder-name: "फ़ोल्डर का नाम लिखें"
+  bug-report-title: समस्या दर्ज करें
+  bug-report-description: बताएँ कि आप क्या करना चाह रहे थे, क्या होने की उम्मीद थी और असल में क्या हुआ। अगर आप इस समस्या पर अपडेट चाहते हैं, तो अपना ईमेल पता लिखें। कोड और कंसोल लॉग अपने-आप रिपोर्ट के साथ जुड़ जाएँगे।
+  bug-report-title-tag: शीर्षक
+  bug-report-description-tag: विवरण
+  bug-report-email-tag: ईमेल
+  input-int: इनपुट एक पूर्णांक (integer) होना चाहिए
+  input-float: इनपुट एक दशमलव संख्या (float) होनी चाहिए
+  not-empty: यह फ़ील्ड खाली नहीं हो सकता
+  enter-file-name: फ़ाइल का नाम लिखें
+  which-calliope: आपका Calliope कौन-सा है?
+  confirm: कन्फ़र्म करें
+  abort: रद्द करें
+  bug-report-success: धन्यवाद! आपकी समस्या दर्ज कर दी गई है।
+  yes: हाँ
+  no: नहीं
+
+device:
+  flashing: डिवाइस पर कोड फ़्लैश किया जा रहा है।
+  already-flashing-error: फ़्लैशिंग पहले से चल रही है
+  no-webusb-support: इस ब्राउज़र में WebUSB काम नहीं करता। कौन-से ब्राउज़र चलेंगे, यह [यहाँ](https://developer.mozilla.org/en-US/docs/Web/API/USB) देखें
+  no-serial-support: इस ब्राउज़र में Web Serial काम नहीं करता। कौन-से ब्राउज़र चलेंगे, यह [यहाँ](https://developer.mozilla.org/en-US/docs/Web/API/Serial) देखें
+  no-device-selected: कोई डिवाइस नहीं चुना गया
+  connection-failed: डिवाइस नहीं जुड़ पाया
+  connection-success: डिवाइस जुड़ गया
+  multiple-devices: एक से ज़्यादा डिवाइस जुड़े हैं। कृपया सिर्फ़ एक डिवाइस जुड़ा रहने दें।
+  no-space: डिवाइस में जगह कम पड़ गई। कोड छोटा करें या कम import इस्तेमाल करें ताकि वह डिवाइस में समा सके।
+  flat-fs-prompt: "micro:bit और Calliope mini में फ़ोल्डर नहीं होते और इनमें सिर्फ़ टेक्स्ट फ़ाइलें ही रखी जा सकती हैं। इस डिवाइस को इस्तेमाल करने के लिए आपका वर्कस्पेस बदलना पड़ेगा।"
+  flat-fs-will-move: "ये फ़ाइलें फ़ोल्डर से बाहर निकालकर रख दी जाएँगी:"
+  flat-fs-will-delete: "ये फ़ाइलें हमेशा के लिए मिटा दी जाएँगी:"
+  flat-fs-conflict: "डिवाइस नहीं बदला जा सकता: सबसे ऊपर लाने पर इन फ़ाइलों के नाम एक जैसे हो जाएँगे - किसी एक का नाम बदलें और अपने कोड में import भी बदलें। {conflicts}"
+  flat-fs-no-folders: "micro:bit या Calliope mini चुना होने पर फ़ोल्डर नहीं बनाए जा सकते।"
+  calliope-single-file: "Calliope mini 1/2 सिर्फ़ एक ही फ़ाइल चला सकता है, इसलिए import की गई फ़ाइलें आपके प्रोग्राम में कॉपी हो जाती हैं। यह सिर्फ़ 'from <name> import *' से ही काम करता है। कृपया ये बदलें: {imports}"
+  flash-success: कोड फ़्लैश हो गया
+  flash-failure: कोड फ़्लैश नहीं हो सका
+  enter-number: "Oxocard पर दिख रहा नंबर लिखें।\n  > PAIRING > DONE "
+  connecting: डिवाइस से जोड़ा जा रहा है
+  sucess: डिवाइस जुड़ गया
+  fail: डिवाइस नहीं जुड़ पाया
+  not-connected: डिवाइस जुड़ा नहीं है
+
+pyodide:
+  execution-failed: Python कोड नहीं चल सका
+  already-running: Python पहले से चल रहा है
+  not-loaded: Python अभी लोड नहीं हुआ है
+  loaded: Python लोड हो गया
+  loaded-failed: Python लोड नहीं हो सका
+  mutex-modules: "इनमें से एक से ज़्यादा को एक साथ इस्तेमाल नहीं किया जा सकता: { modules }"
+  loading: Python लोड हो रहा है
+  music-loading: म्यूज़िक लोड हो रहा है
+  debugger-and-async: डीबगर को { module } मॉड्यूल के साथ इस्तेमाल नहीं किया जा सकता
+
+python-error:
+  error: गलती!
+  error-in-line: गलती मिली, पंक्ति संख्या
+  error-this-line: गलती इस पंक्ति में है
+
+console:
+  copy-button-hover: कॉपी करें
+  copy-success: कॉपी हो गया!
+  program-cancelled: प्रोग्राम रोक दिया गया
+  read-output: पढ़कर सुनाएँ
+  stop-read: पढ़ना रोकें
+  logo-support: इनके सहयोग से
+  parameters: "पैरामीटर:"
+
+microbit:
+  not-loaded: MicroPython लोड नहीं हुआ है
+
+root-roboter:
+  bluetooth-required: इस ब्राउज़र में ब्लूटूथ काम नहीं करता
+  outdated: आपके रोबोट का वर्ज़न पुराना है। कुछ फ़ीचर सीमित हैं।
+
+microcomputer-simulator:
+  start: सिम्युलेटर चालू करें
+  stop: सिम्युलेटर बंद करें
+  mute: सिम्युलेटर की आवाज़ बंद करें
+  unmute: सिम्युलेटर की आवाज़ चालू करें
+  hide-robotic: रोबोट सिम्युलेटर छिपाएँ
+  show-robotic: रोबोट सिम्युलेटर दिखाएँ
+
+robotic-simulator:
+  hand: रोबोट या ऑब्जेक्ट पकड़ें
+  move: रोबोट या ऑब्जेक्ट की जगह बदलें
+  rotate: रोबोट या ऑब्जेक्ट घुमाएँ
+  pen: काली लाइनें खींचें
+  moveblock: हिलने वाले ब्लॉक डालें
+  immovableblock: स्थिर ब्लॉक डालें
+  wall: स्थिर दीवारें डालें
+  eraser: लाइनें या ऑब्जेक्ट हटाएँ
+  clear: सारी लाइनें और ऑब्जेक्ट हटाएँ
+  clear-prompt: क्या आप सच में सारी लाइनें और ऑब्जेक्ट हटाना चाहते हैं?
+  grow: रोबोट बड़ा करें
+  shrink: रोबोट छोटा करें
+  save: मौजूदा एनवायरनमेंट फ़ाइल में सहेजें
+  load: फ़ाइल से एनवायरनमेंट खोलें
+  playground-size: एनवायरनमेंट का आकार बदलें
+
+cursoractivity:
+  open-bracket: खुला ब्रैकेट
+  close-bracket: बंद ब्रैकेट
+  colon: कोलन
+  open-curly-bracket: खुला कर्ली ब्रैकेट
+  close-curly-bracket: बंद कर्ली ब्रैकेट
+  comma: कॉमा
+  quotation-mark: डबल कोट
+  tab: टैब
+  apostrophe: सिंगल कोट
+  slash: स्लैश
+  hyphen: हाइफ़न
+  open-square-bracket: खुला स्क्वायर ब्रैकेट
+  close-square-bracket: बंद स्क्वायर ब्रैकेट
+  backslash: बैकस्लैश
+  pipe: पाइप
+  caret: कैरेट
+  asterisk: स्टार
+  equals: बराबर
+  less-than: से छोटा
+  greater-than: से बड़ा
+  exclamation: एक्सक्लेमेशन मार्क
+  tilde: टिल्ड
+
+file-tree:
+  delete-all-files: सारी फ़ाइलें मिटाएँ
+  remove-repository: रिपॉज़िटरी हटाएँ
+  delete-folder: फ़ोल्डर मिटाएँ
+  set-run-file: इसे रन फ़ाइल बनाएँ
+  unset-run-file: इसे रन फ़ाइल न रखें
+  rename: नाम बदलें
+  duplicate: कॉपी बनाएँ
+  delete: मिटाएँ
+  run-this-file: यह Python फ़ाइल चलाएँ
+  add-file-or-directory: फ़ाइल या फ़ोल्डर जोड़ें
+  add-folder: नया फ़ोल्डर
+  add-file: नई फ़ाइल
+  upload-files: फ़ाइलें अपलोड करें
+  provider-sync-folder: फ़ोल्डर सिंक करें
+  provider-upload-files: फ़ाइलें अपलोड करें
+  provider-confirm-clone: क्लोन कन्फ़र्म करें
+  provider-cancel: रद्द करें
+  processing: प्रोसेस हो रहा है...
+
+file-viewer:
+  search-in-table: टेबल में खोजें...
+  csv-no-data: CSV डेटा नहीं मिला
+  csv-empty: फ़ाइल खाली लगती है
+  csv-parsing: CSV डेटा पढ़ा जा रहा है...
+  csv-rows: "{n} पंक्तियाँ"
+  csv-columns: "{n} कॉलम"
+  db-collapse-sidebar: साइडबार छोटा करें
+  db-expand-sidebar: साइडबार बड़ा करें
+  db-primary-key: (प्राइमरी की)
+  db-select-table: कोई टेबल चुनें
+  db-select-table-hint: सूची में से कोई टेबल चुनें और उसका डेटा देखें
+  db-empty: खाली डेटाबेस
+  db-empty-hint: इस डेटाबेस में कोई टेबल नहीं है
+  db-loading: डेटाबेस लोड हो रहा है...
+  db-error: डेटाबेस लोड नहीं हो सका
+  db-retry: फिर से कोशिश करें
+  font-loading: फ़ॉन्ट लोड हो रहा है...
+  font-preview-text: उदाहरण टेक्स्ट
+  pdf-document: PDF दस्तावेज़
+  pdf-pages: "{n} पेज"
+  pdf-open-new-tab: नए टैब में खोलें
+  pdf-loading: PDF लोड हो रहा है...
+  pdf-failed: "PDF लोड नहीं हो सका:"
+  pdf-try-new-tab: नए टैब में खोलकर देखें
+  pdf-viewer: PDF व्यूअर
+  archive-files: "{n} फ़ाइलें"
+  archive-zip-only: अभी सिर्फ़ ZIP फ़ाइलें ही एक्सट्रैक्ट की जा सकती हैं।
+  archive-extracted: "{n} फ़ाइलें एक्सट्रैक्ट हो गईं!"
+  archive-extract: आर्काइव एक्सट्रैक्ट करें
+  archive-download: डाउनलोड करें
+  unrecognized-file: अनजान फ़ाइल टाइप - सिर्फ़ पढ़ने के लिए
+  empty-file: यह फ़ाइल खाली है या दिखाई नहीं जा सकती।
+  audio-unsupported: आपके ब्राउज़र में ऑडियो नहीं चल सकता।
+  audio-loading: ऑडियो लोड हो रहा है...
+  audio-failed: "ऑडियो लोड नहीं हो सका:"
+  video-loading: वीडियो लोड हो रहा है...
+  exit-fullscreen: फ़ुलस्क्रीन से बाहर निकलें
+  md-no-content: Markdown सामग्री नहीं मिली
+  md-empty: यह फ़ाइल खाली है या इसमें Markdown नहीं है।
+  md-rendering: Markdown तैयार हो रहा है...
+
+git-window:
+  info-title: Git रिपॉज़िटरी की जानकारी
+  repository: रिपॉज़िटरी
+  no-repo-hint: जानकारी देखने के लिए पहले कोई रिपॉज़िटरी क्लोन करें
+  remote-url: रिमोट URL
+  token: GitHub टोकन (PAT)
+  last-synced: आखिरी बार सिंक (क्लोन या कमिट और पुश)
+  last-commit-message: आखिरी कमिट मैसेज
+  changes-since-commit: आखिरी कमिट के बाद हुए बदलाव
+  new-files: नई फ़ाइलें
+  modified-files: बदली गई फ़ाइलें
+  deleted-files: मिटाई गई फ़ाइलें
+  total-changes: कुल बदलाव
+  close: बंद करें
+  edit-token: टोकन बदलें
+  delete-token: टोकन मिटाएँ
+  save: सहेजें
+  cancel: रद्द करें
+  confirm-title: कमिट और पुश कन्फ़र्म करें
+  confirm-intro: "आप ये बदलाव कमिट और पुश करने वाले हैं:"
+  commit-message: कमिट मैसेज (ज़रूरी नहीं)
+  total-changes-label: "कुल बदलाव:"
+  confirm-yes: हाँ, कमिट और पुश करें
+  confirm-no: नहीं, रद्द करें
+  new-files-count: "नई फ़ाइलें ({n})"
+  modified-files-count: "बदली गई फ़ाइलें ({n})"
+  deleted-files-count: "मिटाई गई फ़ाइलें ({n})"
+
+onedrive:
+  import-title: OneDrive से आयात करें
+  export-title: OneDrive में निर्यात करें
+  info-title: OneDrive की जानकारी
+  sign-in-prompt: OneDrive इस्तेमाल करने के लिए कृपया Microsoft खाते से लॉग इन करें
+  sign-in: लॉग इन करें
+  sign-in-again: फिर से लॉग इन करें
+  import-from-link: OneDrive शेयर लिंक से आयात करें
+  import-from-link-hint: आपके खाते से शेयर किए गए फ़ोल्डर का OneDrive लिंक यहाँ पेस्ट करें।
+  import: आयात करें
+  import-from-my: मेरे OneDrive से आयात करें
+  import-from-my-hint: अपने OneDrive खाते में कोई फ़ोल्डर चुनकर उसे जोड़ें।
+  import-from-my-button: मेरे OneDrive से आयात करें
+  folder-empty: यह फ़ोल्डर खाली है
+  import-folder: "फ़ोल्डर आयात करें:"
+  export-here: यहाँ निर्यात करें
+  parent-folder: एक फ़ोल्डर ऊपर जाएँ
+  import-entire-folder: पूरा फ़ोल्डर आयात करें
+  not-logged-in: लॉग इन नहीं है
+  sign-in-hint: अपनी OneDrive फ़ाइलें देखने के लिए लॉग इन करें
+  login: OneDrive में लॉग इन करें
+  logged-in-as: "लॉग इन खाता:"
+  connected-folder: जुड़ा हुआ फ़ोल्डर
+  logout: लॉग आउट करें
+  close: बंद करें
+
+oauth:
+  completing: आपको लॉगिन किया जा रहा है... कृपया इंतज़ार करें।
+  success: लॉगिन हो गया! आपको वापस WebTigerPython पर भेजा जा रहा है...
+  return: WebTigerPython पर वापस जाएँ

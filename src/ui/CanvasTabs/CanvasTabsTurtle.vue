@@ -26,10 +26,10 @@
 </template>
 
 <script lang="ts">
+import { TurtlePixiHandler } from "@tigerpython/turtle-renderer";
 import { storeToRefs } from "pinia";
 import { defineComponent, onMounted, onUnmounted, shallowRef } from "vue";
 import { canvasStore } from "./canvasStore";
-import { TurtlePixiHandler } from "./gturtle/TurtlePixiHandler";
 import { tabStore } from "./tabStore";
 
 export default defineComponent({
@@ -48,15 +48,20 @@ export default defineComponent({
     function resizeCanvas() {
       const [x, y] = tabStore().size();
       if (!fixedSizeCanvas.value) {
-        handler!.setCanvasSize(x, y);
+        handler!.setCanvasSize({ width: x, height: y });
       }
     }
     // On mount, init the turtle canvas
     onMounted(async () => {
       addEventListener("resize", resizeCanvas);
-      handler = new TurtlePixiHandler(turtleCanvas.value as HTMLCanvasElement);
+      handler = new TurtlePixiHandler(turtleCanvas.value as HTMLCanvasElement, {
+        onStateChange: (state) => {
+          eventMode.value = state.eventMode;
+          fixedSizeCanvas.value = state.fixedSizeCanvas;
+        },
+        onCanvasResize: () => resizeCanvas(),
+      });
       await handler.init();
-      handler.animate();
       tabStore().tabList[props.index].handler = handler;
       tabStore().tabList[props.index].ready = true;
     });
@@ -67,11 +72,11 @@ export default defineComponent({
     });
 
     function zoomIn() {
-      handler?.zoom(1.1);
+      handler?.zoom({ zoomFactor: 1.1 });
     }
 
     function zoomOut() {
-      handler?.zoom(0.9);
+      handler?.zoom({ zoomFactor: 0.9 });
     }
 
     function recenter() {

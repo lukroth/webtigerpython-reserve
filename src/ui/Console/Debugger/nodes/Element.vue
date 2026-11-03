@@ -45,7 +45,7 @@ const valTooltip = () => {
     v-if="nodeProps.data.multipleElement.type == 'subtitle'"
     :height="NodeContstants.ItemHeight"
   >
-    <td>Parameters:</td>
+    <td>{{ $t("console.parameters") }}</td>
     <td></td>
   </tr>
   <tr

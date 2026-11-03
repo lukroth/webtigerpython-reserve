@@ -11,23 +11,23 @@ import { makeChannel } from "sync-message";
 import { appStateStore } from "@/appStateStore";
 import { handleSQL, handleSQLLoad } from "@/database/handleDatabase";
 import { deviceStore } from "@/devices/deviceStore";
-import { handleKeyboardQuery, logKeys } from "@/keyBoardState";
-import { injectWorker as injectAudioWorker } from "@/sound/fakeAudioContext";
+import { HostBridgehead } from "@/pyodide/host_bridge/host";
 import { alertStore } from "@/ui/Alerts/alertStore";
-import { injectStore as injectCanvasStore } from "@/ui/CanvasTabs/gpanel/gpanel";
 import { handleTurtle } from "@/ui/CanvasTabs/gturtle/handleTurtle";
 import { tabStore } from "@/ui/CanvasTabs/tabStore";
 import { consoleStore } from "@/ui/Console/consoleStore";
 import { debuggerStore } from "@/ui/Console/Debugger/debuggerStore";
 import { codeStore } from "@/ui/Editor/codeStore";
 import { beforeExec } from "@/ui/Editor/editorUtils";
-import { highlightLine } from "@/ui/Editor/extensions/gutters";
+import { findAndOpenFile } from "@/ui/FileSystem/utils/fileSystemUtils";
 import {
   userInputStore,
   type InputDialogRetType,
 } from "@/ui/UserInput/userInputStore";
 import { getExecFlags, postToParent, sendCodeEventToDatabase } from "@/utils";
+import { getSessionId } from "@/utils-safe";
 import { SyncClient } from "comsync";
+import { handleKeyboardQuery, logKeys } from "keytrack";
 import { i18n } from "../localisation/index";
 
 /**
@@ -43,22 +43,29 @@ export const pyodideStore = defineStore("pyodideStore", () => {
   let channel = makeChannel();
   let aborted = false;
   let musicStore: any = null;
+  let hostBridgehead: HostBridgehead | null = null;
 
-  let WTPsessionID: string = sessionStorage.getItem("WTPsessionID")!;
+  const sessionId = getSessionId();
 
   async function initWorker() {
     // Create webworker to run pyodide
     pyodideWorker = new Worker(new URL("./pyodideworker.ts", import.meta.url), {
       type: "module",
     });
+
     taskClient = new PyodideClient(() => pyodideWorker, channel);
     taskClientRef.value = taskClient;
     comlinkWrapper = Comlink.wrap(pyodideWorker);
+    hostBridgehead = new HostBridgehead();
+    hostBridgehead.connect(comlinkWrapper.workerBridgehead);
   }
 
   async function pyodideInitQueueHelper() {
     await initWorker();
-    await comlinkWrapper.initPyodideRunner(WTPsessionID);
+    await comlinkWrapper.initPyodideRunner(
+      sessionId,
+      Comlink.proxy(hostBridgehead!),
+    );
   }
 
   /**
@@ -95,7 +102,59 @@ export const pyodideStore = defineStore("pyodideStore", () => {
       })
       .finally(() => {
         clearAlert();
+        // Re-prepare the file system after a (re)load - idempotent.
+        appStateStore().initFileSystem();
       });
+  }
+
+  function pyodideInitFS() {
+    const { execState } = storeToRefs(appStateStore());
+    if (execState.value != "idle") {
+      // if state not currently "idle" because initialisation is still taking place or
+      // code is running, try again after 50 ms
+      new Promise((resolve) => setTimeout(resolve, 50)).then(() =>
+        pyodideInitFS(),
+      );
+      return;
+    }
+    execState.value = "init";
+
+    connectSharedFileWorker()
+      .then(() => comlinkWrapper.initFSWorker())
+      .finally(() => {
+        execState.value = "idle";
+      });
+  }
+
+  /**
+   * Creates the file worker (if not already running) and hands one end of a
+   * fresh MessageChannel to the Pyodide worker and the other to the file
+   * worker, so Pyodide's shared FS mount can talk to it directly - normally
+   * over Synclink (Atomics/SharedArrayBuffer), which needs crossOriginIsolated.
+   * Without it (e.g. embedded cross-origin without a cooperating parent -
+   * see FILESYSTEM.md), fall back to a sync-message service-worker channel
+   * instead - same blocking contract, no shared memory required. See
+   * fileWorkerSyncMessageProxy.ts / syncMessageWorkerBridge.ts.
+   */
+  async function connectSharedFileWorker() {
+    const { getFileWorkerRemote, sendSharedFsPort, sendSharedFsRequestPort } =
+      await import("@/file_system/fileWorkerClient");
+    await getFileWorkerRemote();
+
+    if (self.crossOriginIsolated) {
+      const { port1, port2 } = new MessageChannel();
+      pyodideWorker.postMessage({ __sharedFsPort: true, port: port1 }, [port1]);
+      sendSharedFsPort(port2);
+    } else {
+      const { makeServiceWorkerChannel } = await import("sync-message");
+      const channel = makeServiceWorkerChannel({ timeout: 15000 });
+      const { port1, port2 } = new MessageChannel();
+      pyodideWorker.postMessage(
+        { __sharedFsRequestPort: true, port: port1, channel },
+        [port1],
+      );
+      sendSharedFsRequestPort(port2, channel);
+    }
   }
 
   /**
@@ -159,7 +218,9 @@ export const pyodideStore = defineStore("pyodideStore", () => {
             line: parseInt(jsonerr.lineno),
             offset: 0,
             msg: alertmsg,
+            filename: jsonerr.filename,
           };
+          findAndOpenFile(jsonerr.filename);
           toolTipStore().showError(err);
           sendCodeEventToDatabase(true, jsonerr.name, false);
         } else {
@@ -169,6 +230,15 @@ export const pyodideStore = defineStore("pyodideStore", () => {
     } catch (error) {}
   }
 
+  let pendingCascadeInput: ((value: string | undefined) => void) | null = null;
+
+  /** Answers the input() call handleInput() is parked on, if any. */
+  function resolveCascadeInput(value: string | undefined) {
+    const resolve = pendingCascadeInput;
+    pendingCascadeInput = null;
+    resolve?.(value);
+  }
+
   /**
    * callback function to handle input functionality from pyodide
    * @param prompt Prompt to describe the type of input to the user
@@ -176,7 +246,11 @@ export const pyodideStore = defineStore("pyodideStore", () => {
   async function handleInput(prompt: string, type: string = "string") {
     const { cascadeInput } = storeToRefs(appStateStore());
     if (cascadeInput.value) {
+      // The runner awaits our return value, so park until the embedder answers.
       postToParent("input", { prompt, type });
+      return await new Promise<string | undefined>((resolve) => {
+        pendingCascadeInput = resolve;
+      });
     } else {
       try {
         let response = await userInputStore().textInput(
@@ -224,44 +298,11 @@ export const pyodideStore = defineStore("pyodideStore", () => {
         break;
       case "oxocard":
       case "rootRobot":
+      case "xBot":
         result = await currentDevice.value?.handleCallback?.(data);
         break;
       case "isKeyPressed":
         result = handleKeyboardQuery(data as { key: unknown; type: string });
-        break;
-      case "canvas":
-        let onClose: undefined | (() => void);
-        let module = data.data[0];
-        let title = data.data[1];
-        let timestamp = data.data[2];
-        if (module == "pygame") {
-          onClose = () =>
-            pyodideWorker.postMessage({
-              type: "forwarded_window_event",
-              event_type: "quit",
-              event_data: null,
-            });
-        }
-        const newTab = await tabStore().addTab(
-          data.data[0],
-          "canvas",
-          module,
-          onClose,
-        );
-        newTab.title = title;
-        const canvas = newTab.canvas!;
-
-        injectCanvasStore(canvas, taskClientRef);
-        let offscreenCanvas = canvas.transferControlToOffscreen();
-        comlinkWrapper.initCanvas(
-          Comlink.transfer(offscreenCanvas, [offscreenCanvas]),
-          tabStore().size(),
-          timestamp,
-        );
-        break;
-      case "audiocontext":
-        let audioContextTimestamp = data.data[0];
-        injectAudioWorker(comlinkWrapper, audioContextTimestamp);
         break;
       case "title":
         let tabType = data.data[0];
@@ -296,13 +337,47 @@ export const pyodideStore = defineStore("pyodideStore", () => {
   }
 
   /**
-   * Passes the code from the main Thread to the webworker to run there. This Function has to executed synchronously for concurrency issues.
-   * @param code Python program to be executed by pyodide
-   * @returns
+   * Saves the currently open file, then runs the designated run file.
+   * Handles all execution states: idle runs immediately, deferred queues until
+   * Pyodide is ready, and debug resumes the debugger.
+   * This is the entry point for the run button, hotkeys, and iframe "run_code" messages.
+   * @param debug - Whether to run in debug mode
+   */
+  async function runDefaultFile(debug = false) {
+    const store = codeStore();
+    // Falls back to the open file when no run file is pinned.
+    if (!store.canRun) return;
+
+    await store.autoSave();
+
+    const { execState } = storeToRefs(appStateStore());
+    if (execState.value === "idle") {
+      store.currentlyExecutingFile = store.effectiveRunFile;
+      const code = await store.getRunFileContent();
+      runPyodide(code, debug);
+    } else if (execState.value === "deferred") {
+      pyodideInitQueue(false, async () => {
+        store.currentlyExecutingFile = store.effectiveRunFile;
+        const code = await store.getRunFileContent();
+        runPyodide(code);
+      });
+    } else if (execState.value === "debug") {
+      debuggerStore().debugStep("off");
+    }
+  }
+
+  /**
+   * Passes code to the Pyodide web worker for execution.
+   * Returns immediately after handing off to the worker; state cleanup runs in a `.finally()` handler.
+   * For running the default run file, prefer `runDefaultFile` instead.
+   * @param code - Python program to execute
+   * @param debug - Whether to run in debug mode
+   * @param customFilename - Optional filename to use in place of the run file path (for running arbitrary files)
    */
   async function runPyodide(
-    code: string = codeStore().code,
+    code: string,
     debug: boolean = false,
+    customFilename?: string,
   ) {
     tabStore().clearTabs();
     debuggerStore().resetDebugger();
@@ -321,10 +396,12 @@ export const pyodideStore = defineStore("pyodideStore", () => {
       }
     }
     const execFlags = getExecFlags();
+    if (customFilename) {
+      execFlags.filename = customFilename;
+    }
     execState.value = "running";
-    postToParent("code_run", codeStore().code);
+    postToParent("code_run", code);
     execFlags.debug = debug;
-    // log keyboard state, so they can be queried from within pyodide
     logKeys(true);
     runPyodideHelper(code, execFlags).finally(() => {
       logKeys(false);
@@ -337,6 +414,18 @@ export const pyodideStore = defineStore("pyodideStore", () => {
       }
       if (execState.value == "running") {
         execState.value = "idle";
+      }
+      {
+        // Flush immediately after a run so its writes don't sit waiting out
+        // the file worker's own debounce window (see notifyChanged() in
+        // fileWorker.ts, which also persists on every other workspace
+        // change, debounced).
+        import("@/file_system/fileWorkerClient")
+          .then(({ getFileWorkerRemote }) => getFileWorkerRemote())
+          .then((remote) => remote.persistWorkspace())
+          .catch((error) =>
+            console.error("Failed to persist workspace after run", error),
+          );
       }
       // Send error message to api if tag is specified
       if (
@@ -403,12 +492,6 @@ export const pyodideStore = defineStore("pyodideStore", () => {
    */
   async function abortPyodide() {
     const { execState } = storeToRefs(appStateStore());
-    // this lead to codemirror errors. temporary fix
-    try {
-      highlightLine(-1);
-    } catch (error) {
-      console.error(error);
-    }
 
     if (execState.value == "debug") {
       execState.value = "running";
@@ -418,14 +501,18 @@ export const pyodideStore = defineStore("pyodideStore", () => {
     if (musicStore) {
       musicStore().stopTone();
     }
+    resolveCascadeInput(undefined);
     await taskClient.interrupt();
     aborted = true;
   }
 
   return {
+    runDefaultFile,
     runPyodide,
     abortPyodide,
+    resolveCascadeInput,
     taskClientRef,
     pyodideInitQueue,
+    pyodideInitFS,
   };
 });

@@ -3,12 +3,23 @@
     @click.stop="() => handleRun(false)"
     color="success"
     :loading="['running', 'init', 'reload'].includes(execState)"
+    :class="{
+      'button-disabled-style': !canRun,
+      'run-file-pinned': !!pinnedRunFile,
+    }"
     icon
     data-testid="runButton"
+    :data-run-file="pinnedRunFile || ''"
   >
     <v-icon size="x-large">mdi-play</v-icon>
-    <v-tooltip activator="parent" location="bottom"
-      >{{ $t("top-bar.start-button-hover") }}
+    <v-tooltip activator="parent" location="bottom">
+      {{
+        !canRun
+          ? $t("top-bar.no-python-file")
+          : pinnedRunFile
+            ? $t("top-bar.start-button-hover-runfile", { file: pinnedRunFile })
+            : $t("top-bar.start-button-hover")
+      }}
     </v-tooltip>
   </v-btn>
   <v-btn
@@ -80,39 +91,61 @@ import { appStateStore } from "@/appStateStore";
 import { pyodideStore } from "@/pyodide/pyodideStore";
 import { debuggerStore } from "../Console/Debugger/debuggerStore";
 import { codeStore } from "../Editor/codeStore";
-import { userInputStore } from "../UserInput/userInputStore";
 
 export default defineComponent({
   setup() {
-    // References (Ref) have to be passed with the storetorefs function to be reactive
     const { execState, debugMode } = storeToRefs(appStateStore());
-    const { databaseNotEmpty } = storeToRefs(codeStore());
+    const { databaseNotEmpty, pinnedRunFile, effectiveRunFile, canRun } =
+      storeToRefs(codeStore());
 
     const abortPyodide = pyodideStore().abortPyodide;
 
     async function handleRun(debug = false) {
-      if (execState.value == "idle") {
-        pyodideStore().runPyodide(codeStore().code, debug);
-      } else if (execState.value == "deferred") {
-        pyodideStore().pyodideInitQueue(true, () =>
-          pyodideStore().runPyodide(codeStore().code),
-        );
-      } else if (execState.value == "debug") {
-        debuggerStore().debugStep("off");
-      }
+      await pyodideStore().runDefaultFile(debug);
     }
 
     return {
       debugMode,
       abortPyodide,
-      codeStore,
       execState,
+      pinnedRunFile,
+      effectiveRunFile,
+      canRun,
       handleRun,
       debugStep: debuggerStore().debugStep,
       clearDatabase: codeStore().clearDatabase,
       databaseNotEmpty,
-      textInput: userInputStore().textInput,
     };
   },
 });
 </script>
+
+<style scoped>
+/* A pinned run file means the button no longer runs whatever is open, so it
+   is ringed to show it is tied to a specific file (named in the tooltip). */
+.run-file-pinned {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  border-radius: 50%;
+}
+
+.button-disabled-style {
+  opacity: 0.4 !important;
+  cursor: not-allowed !important;
+  pointer-events: auto !important;
+}
+
+.button-disabled-style:hover,
+.button-disabled-style:focus,
+.button-disabled-style:active,
+.button-disabled-style::before,
+.button-disabled-style::after {
+  opacity: 0.4 !important;
+  border: none;
+}
+
+/* Target Vuetify's internal overlay elements (fixes flickering of opacity when hovering/unhovering disabled run button) */
+.button-disabled-style :deep(.v-btn__overlay) {
+  opacity: 0 !important;
+}
+</style>

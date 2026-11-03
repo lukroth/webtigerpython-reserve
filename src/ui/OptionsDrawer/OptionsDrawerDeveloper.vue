@@ -13,7 +13,7 @@
             }
           "
         >
-          Full Traceback
+          {{ $t("options-bar.full-traceback") }}
           <template #append>
             <v-switch
               v-model="showFullTraceback"
@@ -36,7 +36,8 @@
 
 <script lang="ts">
 import { appStateStore } from "@/appStateStore";
-import { exportCodeConfigLink } from "@/utils";
+import { createFileSystemShareLink } from "@/fileSystemLinkSharing";
+import { copyLinkToClipboard } from "@/utils";
 import { storeToRefs } from "pinia";
 import { defineComponent } from "vue";
 import { alertStore } from "../Alerts/alertStore";
@@ -45,13 +46,13 @@ export default defineComponent({
   setup() {
     const { showFullTraceback } = storeToRefs(appStateStore());
     async function copyConfigUrl() {
-      let link = await exportCodeConfigLink(true);
-      navigator.clipboard.writeText(link).then(() => {
-        alertStore().showAlert("success", "top-bar.share-code-success");
-        if (link.length > 8192) {
-          alertStore().showAlert("warning", "top-bar.share-code-warning");
-        }
-      });
+      const linkPromise = createFileSystemShareLink();
+      await copyLinkToClipboard(linkPromise);
+      const link = await linkPromise;
+      alertStore().showAlert("success", "top-bar.share-code-success");
+      if (link.length > 8192) {
+        alertStore().showAlert("warning", "top-bar.share-code-warning");
+      }
     }
     return {
       showFullTraceback,

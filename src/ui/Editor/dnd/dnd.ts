@@ -13,7 +13,6 @@ import {
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { dndDecorations } from "./dnd-decorations";
-import "./dnd.css";
 import { calculateChanges } from "./edits";
 
 /**

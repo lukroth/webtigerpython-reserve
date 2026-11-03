@@ -5,7 +5,8 @@ import { userInputStore } from "@/ui/UserInput/userInputStore";
 import { microbitBoardId, MicropythonFsHex } from "@microbit/microbit-fs";
 import { saveAs } from "file-saver";
 
-import libraries from "../../../lib/robotics_libraries/microbit/libraries.json?raw";
+import { libraryMap } from "../roboticsLibraries";
+import robotContextLib from "./robotContext.py?raw";
 
 import { consoleStore } from "@/ui/Console/consoleStore";
 import { codeStore } from "@/ui/Editor/codeStore";
@@ -17,7 +18,11 @@ import {
   parseMicroPythonOutput,
 } from "./mbutils";
 
-import { parseAndFlashMicrocomputerSimulator } from "@/ui/CanvasTabs/roboticsSimulator/iframeMessages";
+import {
+  ENTRY_POINT,
+  flashFilesystemToSimulator,
+  getWorkspaceFiles,
+} from "../simulatorFilesystem";
 import {
   BoardId,
   ConnectionStatus,
@@ -38,7 +43,13 @@ export class microbit implements DeviceInterface {
   });
   public connectIcon: string = "usb";
 
-  static libraries: { [key: string]: string } = JSON.parse(libraries);
+  static libraries: { [key: string]: string } = libraryMap("microbit");
+  static ROBOT_CONTEXT_LIBS = new Set([
+    "mbrobot",
+    "mbrobot_plus",
+    "mbrobot_plusV2",
+    "mbrobot_plusV3",
+  ]);
 
   public constructor() {
     this.loadingHex();
@@ -61,35 +72,47 @@ export class microbit implements DeviceInterface {
    */
   public async runCode(code: string): Promise<void> {
     clearMicroPythonOutput();
-    parseAndFlashMicrocomputerSimulator(
-      hiddenPythonMinify(code),
-      await this.getLibariesForSimulator(code),
-    );
+    flashFilesystemToSimulator(await this.buildFilesystem(code));
   }
 
   /**
-   * get libaries used in code for simulator
-   * @param code code from user
-   * @returns libaries imported in the code
+   * Everything that belongs on the board, as file name -> contents: the user's
+   * workspace plus whichever bundled robot libraries any of it imports.
+   *
+   * The entry point is just another entry in here rather than a value carried
+   * alongside - it is part of the workspace, and keeping it separate meant the
+   * library scan had to be handed both and could still miss an import that
+   * lived only in a helper file.
+   *
+   * @param entryCode the editor's current content for the run file, which may
+   *   not be saved to the workspace yet and so takes precedence over it
    */
-  public async getLibariesForSimulator(code: string) {
-    var res: { fileName: string; fileCode: string }[] = [];
-    const { multiFiles } = storeToRefs(codeStore());
-    //@ts-ignore
-    const libraries = { ...this.constructor.libraries };
-    if (multiFiles.value) {
-      let files = await codeStore().getFiles();
-      for (let file in files) {
-        libraries[file.replace(/\.py$/, "")] = files[file].data;
-      }
-    }
+  protected async buildFilesystem(
+    entryCode: string,
+  ): Promise<Record<string, string>> {
+    const files = await getWorkspaceFiles();
+    files[ENTRY_POINT] = entryCode;
+
+    // Bundled robot libraries are not part of the workspace and would not all
+    // fit alongside it, so only the referenced ones are included - searched
+    // across every file, since a helper is often the only place importing one.
+    // Read through this.constructor so subclasses (calliope3) contribute their
+    // own static libraries rather than the micro:bit's.
+    const libraries: { [key: string]: string } = {
+      ...(this.constructor as typeof microbit).libraries,
+    };
+    const sources = Object.values(files).join("\n");
     for (let key in libraries) {
-      if (code.includes(key)) {
-        res.push({ fileName: key + ".py", fileCode: libraries[key] });
+      if (sources.includes(key)) {
+        let fileCode = libraries[key];
+        if (microbit.ROBOT_CONTEXT_LIBS.has(key)) {
+          fileCode = fileCode + "\n\n" + robotContextLib;
+        }
+        files[key + ".py"] = fileCode;
       }
     }
 
-    return res;
+    return files;
   }
 
   public async loadingHex() {
@@ -129,10 +152,7 @@ export class microbit implements DeviceInterface {
         "UI-dialog.enter-file-name",
         "micro_bit.hex",
       );
-      this.microPythonFs.write(
-        "main.py",
-        new TextEncoder().encode(hiddenPythonMinify(code)),
-      );
+      // updateFS above already wrote the minified entry point.
       const blob = new Blob([this.getHex()], {
         type: "application/octet-stream",
       });
@@ -254,32 +274,28 @@ export class microbit implements DeviceInterface {
       alertStore().showAlert("error", "microbit.not-loaded");
       return;
     }
-    const { multiFiles } = storeToRefs(codeStore());
-    //@ts-ignore
-    const libraries = { ...this.constructor.libraries };
-    if (multiFiles.value) {
-      let files = await codeStore().getFiles();
-      for (let file in files) {
-        libraries[file.replace(/\.py$/, "")] = files[file].data;
+    // Everything in the workspace is flashed, not just what the entry point
+    // mentions by name - an indirectly imported module is needed just as much,
+    // and inferring that from the source text silently left it off the board.
+    const filesystem = await this.buildFilesystem(code);
+    for (const [fileName, fileCode] of Object.entries(filesystem)) {
+      this.microPythonFs.write(
+        fileName,
+        new TextEncoder().encode(
+          fileName === ENTRY_POINT ? hiddenPythonMinify(fileCode) : fileCode,
+        ),
+      );
+    }
+
+    // The filesystem persists between flashes, so anything left over from a
+    // previous run (a renamed or deleted file, a library no longer imported)
+    // has to go, or it would keep shadowing the current workspace.
+    for (const existing of this.microPythonFs.ls()) {
+      if (!(existing in filesystem)) {
+        this.microPythonFs.remove(existing);
       }
     }
-    for (let key in libraries) {
-      if (code.includes(key)) {
-        this.microPythonFs.write(
-          key + ".py",
-          new TextEncoder().encode(libraries[key]),
-        );
-      } else if (
-        !code.includes(key) &&
-        this.microPythonFs.exists(key + ".py")
-      ) {
-        this.microPythonFs.remove(key + ".py");
-      }
-    }
-    this.microPythonFs.write(
-      "main.py",
-      new TextEncoder().encode(hiddenPythonMinify(code)),
-    );
+
     console.log(
       this.commonFsSize -
         this.microPythonFs.getStorageRemaining() +

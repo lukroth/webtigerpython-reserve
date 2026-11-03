@@ -1,5 +1,5 @@
 import { RoboticsSceneInterface } from "../scenes/RoboticsSceneInterface";
-import { MbrobotPlus, robotOffsets } from "./mbrobotPlus";
+import { MbrobotPlusV2, robotOffsets } from "./mbrobotPlusV2";
 import { LedRGB } from "./Parts/Led";
 import { Lidar } from "./Parts/Lidar";
 
@@ -14,7 +14,14 @@ let mbrobotPlusV3Offsets = {
   UnderGlowOffsetback: { x: -30.83, y: 27.6 },
 };
 
-export class MbrobotPlusV3 extends MbrobotPlus {
+export class MbrobotPlusV3 extends MbrobotPlusV2 {
+  /**
+   * Measured against the Lite on the same floor: setSpeed(50) covers about
+   * 18.5 cm in the first second where the Lite covers 20, so V3 runs at 0.925
+   * of it. Taken as a ratio because both runs started from rest, which makes
+   * the acceleration ramp cancel.
+   */
+  protected override speedBoost = 2.15;
   declare offsets: robotOffsets;
   declare glowlightRight: LedRGB;
   declare glowlightLeft: LedRGB;
@@ -29,6 +36,7 @@ export class MbrobotPlusV3 extends MbrobotPlus {
     super(scene, x, y, rotation, "mbrobotPlusV3Body");
     this.offsets = robotOffsets;
     this.lidarSensor = new Lidar(scene, this);
+    this.ultrasonicSensor.beamHalfAngle = Math.PI / 6;
     this.rotationWithWheels(rotation);
 
     this.glowlightLeft = new LedRGB(
@@ -63,13 +71,8 @@ export class MbrobotPlusV3 extends MbrobotPlus {
     return data;
   }
 
-  override setMotor(state: any): void {
-    const speedBoost = 2.35;
-    this.wheelLeft.setWheelocity(1 - 2 * state.dirL, state.powerL * speedBoost);
-    this.wheelRight.setWheelocity(
-      1 - 2 * state.dirR,
-      state.powerR * speedBoost,
-    );
+  protected override linearizePower(power: number): number {
+    return 2.55 * Math.max((power - 14) / 2.4, 0);
   }
 
   override setLed(led: number, onoff: number) {

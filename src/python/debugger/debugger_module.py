@@ -43,7 +43,13 @@ def is_called_in_exception_handling():
     return exc_info[0] is not None
 
 # Necessary to represent complex objects without causing the debugger to hang
-
+def is_user_module_name(modname: str) -> bool:
+    # Very simple heuristic: exclude core/builtins, treat everything else as “user-ish”
+    if modname in ('builtins', '__builtin__'):
+        return False
+    if modname.startswith('sys') or modname.startswith('importlib'):
+        return False
+    return True
 
 def process_value(value, parent_key=None):
     '''
@@ -63,7 +69,7 @@ def process_value(value, parent_key=None):
     if parent_key is not None:
         seen_objects[obj_id] = parent_key
 
-    if isinstance(value, type) and value.__module__ == '__main__':
+    if isinstance(value, type) and is_user_module_name(value.__module__):
         return {
             'value': [
                 {
@@ -77,7 +83,7 @@ def process_value(value, parent_key=None):
             'type': "class",
             'id': obj_id
         }
-    elif hasattr(value, '__dict__') and type(value).__module__ == '__main__':
+    elif hasattr(value, '__dict__') and is_user_module_name(type(value).__module__):
         instance_attrs = {
             attr: process_value(
                 getattr(value, attr), f"{parent_key}.{attr}" if parent_key else attr)
@@ -126,7 +132,7 @@ def process_value(value, parent_key=None):
             'value': [
                 {
                     'key': safe_repr(k),
-                    'value': process_value(v.default),
+                    'value': process_value(v.default) if v.default is not inspect._empty else process_value(None),
                     'type': consistent_type_name(v.default) if v.default is not inspect._empty else "parameter"
                 } for k, v in inspect.signature(value).parameters.items()
             ],
@@ -264,89 +270,102 @@ class DebuggerAbortException(Exception):
 
 
 class StepDebugger(bdb.Bdb):
-    def __init__(self, code, mode='line_by_line'):
+    def __init__(self, code_map, mode='line_by_line'):
         super().__init__()
-        self.code = code
-        self.lines = code.splitlines()  # Faster than getting them from the frame
+        self.code_map = code_map
+        self.lines_map = {fname: src.splitlines() for fname, src in code_map.items()}
         self.skip_next_line = False  # Useful to avoid running some lines twice
         self.mode = mode  # Add a mode to control behavior
-        self.breakpoints = []
+        self.breakpoints = {}
         self.exception = None
         self.min_stack_height = len(inspect.stack()) + 5
 
     def check_abort_or_switch_mode(self, response):
-        if hasattr(response, 'breakpoints'):
-            self.breakpoints = response.breakpoints
-        else:
-            self.breakpoints = []
+        if hasattr(response, "to_py"):
+            response = response.to_py()
+        self.breakpoints = response.get('breakpoints', {})
         # Check if the debugger should abort or switch modes
-        if hasattr(response, 'mode'):
-            if response.mode == 'abort':
-                raise DebuggerAbortException()
-            elif response.mode == 'breakpoint' and self.mode != 'breakpoint':
-                self.mode = 'breakpoint'
-            elif response.mode == 'line_by_line' and self.mode != 'line_by_line':
-                self.mode = 'line_by_line'
-            elif response.mode == 'off' and self.mode != 'off':
-                self.mode = 'off'
+        mode = response.get('mode', "")
+        if mode == 'abort':
+            raise DebuggerAbortException()
+        elif mode == 'breakpoint':
+            self.mode = 'breakpoint'
+        elif mode == 'line_by_line':
+            self.mode = 'line_by_line'
+        elif mode == 'off':
+            self.mode = 'off'
 
     def await_main(self, **kwargs):
-        if "turtle" in self.code:
+        if "turtle" in defaultrunner.imports or "gturtle" in defaultrunner.imports:
             from turtle import turtle
             turtle._dispatch_buffer()
-        return defaultrunner.callback("debugger", **kwargs)
+        response = defaultrunner.callback("debugger", **kwargs)
+        self.check_abort_or_switch_mode(response)
+        return response
 
     def user_line(self, frame):
         # Called when a line is executed
 
-        # Avoid stepping into the debugger itself
-        if frame.f_code.co_filename.endswith("bdb.py"):
+        # Avoid stepping into the debugger itself / not user generated files
+        if frame.f_code.co_filename.endswith("bdb.py") or not self.is_user_frame(frame):
             self.set_next(frame)
             return
+
         self.exception = None
         # Extract line
-        lineno = frame.f_lineno - 1
-        if lineno >= 0 and lineno < len(self.lines):
+        filename = self.get_trimmed_filename(frame)
+        lineno = frame.f_lineno
 
-            if self.mode == "off":
-                return
-
-            if self.skip_next_line:
-                self.skip_next_line = False
-                return
-
-            line = self.lines[lineno]
-
-            # Breakpoint mode: only stop at lines with "#bp" or "# bp"
-            if self.mode == 'breakpoint':
-                if lineno + 1 not in self.breakpoints:
-                    self.set_next(frame)
-                    return
-
-            # Class initialization happens in 2 steps in python
-            # But we only want one stop
-            if line.startswith("class "):
-                self.skip_next_line = True
-
-            depth, function_name, variables, globalVars = print_variables(
-                frame)
-            response = self.await_main(data=f"Next Line {lineno}: {line}", depth=depth,
-                                       functionName=function_name, variables=variables, lineno=lineno+1, type="user_line", globalVars=globalVars)
-
-            # Check for abort or mode switching after the callback
-            self.check_abort_or_switch_mode(response)
-
-            # Using set_next(frame) prevents stepping into details of I/O or imported functions
-            # But won't go above the given frame contrary to set_step()
-            # I.e won't "step into" functions
-            self.set_next(frame)
-
-        else:
+        # Get the correct source lines for this file
+        lines = self.lines_map.get(filename)
+        
+        if not (0 < lineno <= len(lines)):
             self.set_quit()
+            return
+
+        if self.mode == "off":
+            return
+
+        if self.skip_next_line:
+            self.skip_next_line = False
+            return
+
+        line = lines[lineno-1]
+        if self.mode == 'breakpoint':
+            if lineno not in self.breakpoints.get(self.get_trimmed_filename(frame), []):
+                self.set_next(frame)
+                return
+            
+        # Class initialization happens in 2 steps in python
+        # But we only want one stop
+        if line.lstrip().startswith("class "):
+            self.skip_next_line = True
+
+        depth, function_name, variables, globalVars = print_variables(
+            frame)
+        self.await_main(data=f"User line {lineno}",
+                        depth=depth, 
+                        functionName=function_name, 
+                        filename=self.get_trimmed_filename(frame), 
+                        variables=variables, 
+                        lineno=lineno, 
+                        type="user_line", 
+                        globalVars=globalVars)
+
+        # Check for abort or mode switching after the callback
+
+        # Using set_next(frame) prevents stepping into details of I/O or imported functions
+        # But won't go above the given frame contrary to set_step()
+        # I.e won't "step into" functions
+        self.set_next(frame)
 
     def user_return(self, frame, return_value):
+        if not self.is_user_frame(frame):
+            self.set_next(frame)
+            return
+
         # Called when a function returns (additional stop!)
-        lineno = frame.f_lineno - 1
+        lineno = frame.f_lineno
         # Skip handling returns in breakpoint mode and during handling exceptions
         if self.mode == 'breakpoint' or self.exception is not None:
             self.set_next(frame)
@@ -354,11 +373,16 @@ class StepDebugger(bdb.Bdb):
 
         formatted_return_value = process_value(return_value)
         depth, function_name, variables, globalVars = print_variables(frame)
-        response = defaultrunner.callback(
-            'debugger', data=f"Return from function {function_name} with value {safe_repr(return_value)}", depth=depth, functionName=function_name, variables=variables, return_value=formatted_return_value, lineno=lineno+1, type="return", globalVars=globalVars)
-
-        # Check for abort or mode switching after the callback
-        self.check_abort_or_switch_mode(response)
+        self.await_main(
+            data=f"Return from function {function_name} with value {safe_repr(return_value)}", 
+            depth=depth, 
+            functionName=function_name, 
+            filename=self.get_trimmed_filename(frame), 
+            variables=variables, 
+            return_value=formatted_return_value, 
+            lineno=lineno, 
+            type="return", 
+            globalVars=globalVars)
 
         self.set_return(frame)
 
@@ -370,18 +394,40 @@ class StepDebugger(bdb.Bdb):
             return
         exc_type, exc_value, _ = exc_info
         depth, function_name, variables, globalVars = print_variables(frame)
-        response = defaultrunner.callback(
-            'debugger', data=f"Exception {exc_type.__name__} in function {function_name}: {exc_value}", depth=depth, functionName=function_name, variables=variables, type="exception", globalVars=globalVars)
+        self.await_main(
+            data=f"Exception {exc_type.__name__} in function {function_name}: {exc_value}", 
+            depth=depth, 
+            functionName=function_name, 
+            filename=self.get_trimmed_filename(frame), 
+            lineno = frame.f_lineno,
+            variables=variables, 
+            type="exception", 
+            globalVars=globalVars)
 
         # Check for abort or mode switching after the callback
-        self.check_abort_or_switch_mode(response)
 
         self.set_next(frame)
+    
+    @staticmethod
+    def get_trimmed_filename(frame: types.FrameType):
+        filename = frame.f_code.co_filename
+        import os
+        cwd = os.getcwd()
+        if filename.startswith(cwd + os.sep):
+            new_filename = filename[len(cwd) + 1:]
+        else:
+            new_filename = filename
+        return new_filename
+
+    def is_user_frame(self, frame):
+        import os
+        filename = self.get_trimmed_filename(frame)
+
+        return filename in self.lines_map.keys()
 
     def dispatch_call(self, frame, arg):
-        # Make a user call iff the function is user_defined
-        # TODO change in case of multifile!
-        if frame.f_globals.get('__name__') == '__main__':
+        # Make a user call if the function is user_defined
+        if self.is_user_frame(frame):
             self.user_call(frame, arg)
         return self.trace_dispatch
 
@@ -389,19 +435,26 @@ class StepDebugger(bdb.Bdb):
         # Then user_line takes over in the new context
         depth, function_name, variables, globalVars = print_variables(
             self.get_stack(frame, None)[0][-2][0])
-        if depth > self.min_stack_height:
-            response = self.await_main(depth=depth-1,
-                                       functionName=function_name, variables=variables, type="call")
+        if function_name == "exec_module":
+            self.set_next(frame)
+            return
+        if depth > self.min_stack_height and self.is_user_frame(frame):
+            self.await_main(data=f"User call {function_name}",
+                            depth=depth-1,
+                            functionName=function_name, 
+                            variables=variables, 
+                            type="call", 
+                            filename=self.get_trimmed_filename(frame))
         self.set_next(frame)
 
 
-def execute_code(code, filename, mode='line_by_line'):
+def execute_code(code_map, filename, mode='line_by_line'):
     '''
     Execute the given code in a debugger context.
     '''
-    debugger = StepDebugger(code, mode=mode)
+    debugger = StepDebugger(code_map, mode=mode)
     try:
-        cmd = compile(code, filename, 'exec')
+        cmd = compile(code_map[filename], filename, 'exec')
         debugger.run(cmd)
     except DebuggerAbortException:
         print("\nDebugger execution aborted by user.")

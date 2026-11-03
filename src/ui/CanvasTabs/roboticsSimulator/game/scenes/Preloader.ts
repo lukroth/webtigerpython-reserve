@@ -15,6 +15,7 @@ import ledWhite from "/assets/roboticsSimulator/ledWhite.png";
 import ledYellow from "/assets/roboticsSimulator/ledYellow.png";
 import mbrobotBody from "/assets/roboticsSimulator/mbrobotBody.png";
 import mbrobotPlusBody from "/assets/roboticsSimulator/mbrobotPlusBody.png";
+import mbrobotPlusV2Body from "/assets/roboticsSimulator/mbrobotPlusV2Body.png";
 import mbrobotPlusV3Body from "/assets/roboticsSimulator/mbrobotPlusV3Body.png";
 import startBox from "/assets/roboticsSimulator/StartBox.png";
 import toyBlock from "/assets/roboticsSimulator/toyBlock.png";
@@ -66,6 +67,7 @@ export class Preloader extends Scene {
     //loading textures
     this.load.image("mbrobotBody", mbrobotBody);
     this.load.image("mbrobotPlusBody", mbrobotPlusBody);
+    this.load.image("mbrobotPlusV2Body", mbrobotPlusV2Body);
     this.load.image("mbrobotPlusV3Body", mbrobotPlusV3Body);
     this.load.image("calliBotBody", calliBotBody);
     this.load.image("wheel0", wheel0);

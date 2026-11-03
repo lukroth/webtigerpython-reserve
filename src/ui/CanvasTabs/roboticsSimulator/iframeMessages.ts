@@ -1,30 +1,30 @@
-import { parseMiniForSim } from "./simulatorParser";
-
 // collection of functions to communicate with iframe of the microcomputer simulators
 
 /**
- * parses code for microsimulator and then flashes the code to the microcomputer simulator
- * @param code code form user input
- * @param lib libaries used in code
+ * Flashes a complete filesystem to the microcomputer simulator.
+ *
+ * The caller supplies the final contents of every file, main.py included -
+ * the entry point and the robot libraries need different preparation
+ * (minifying versus the pin-access rewriting in simulatorParser), and keeping
+ * that decision with the device that understands it leaves nothing to do here
+ * but encode and post.
+ *
+ * @param filesystem file name -> file contents, exactly as the board should see it
  */
-export async function parseAndFlashMicrocomputerSimulator(
-  code: string,
-  lib: { fileName: string; fileCode: string }[],
+export async function flashMicrocomputerSimulator(
+  filesystem: Record<string, string>,
 ) {
-  var res: { [key: string]: Uint8Array } = {};
-  lib.forEach(function (value) {
-    res[value.fileName] = new TextEncoder().encode(
-      parseMiniForSim(value.fileName, value.fileCode),
-    );
-  });
-  res["main.py"] = new TextEncoder().encode(code);
+  const encoded: { [key: string]: Uint8Array } = {};
+  for (const [fileName, fileCode] of Object.entries(filesystem)) {
+    encoded[fileName] = new TextEncoder().encode(fileCode);
+  }
   const iframe = document.getElementById("iframe") as HTMLIFrameElement | null;
   if (iframe && iframe.contentWindow) {
     iframe.click();
     iframe.contentWindow.postMessage(
       {
         kind: "flash",
-        filesystem: res,
+        filesystem: encoded,
       },
       "*",
     );

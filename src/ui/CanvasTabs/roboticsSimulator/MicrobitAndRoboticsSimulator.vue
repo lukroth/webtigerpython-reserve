@@ -85,7 +85,7 @@
       <v-hover v-slot="{ isHovering, props }">
         <v-card v-bind="props" class="h-100">
           <v-overlay
-            class="align-start justify-end d-flex ma-1 text-right"
+            class="align-start justify-end d-flex ma-1 text-right simulator-tools"
             :model-value="isHovering || undefined"
             :scrim="false"
             contained
@@ -296,22 +296,39 @@ import { storeToRefs } from "pinia";
 
 import { consoleStore } from "@/ui/Console/consoleStore";
 import { toRaw } from "vue";
+import { EventBus } from "./game/EventBus";
 import PhaserGame from "./game/PhaserGame.vue";
 import { RoboticsSceneInterface } from "./game/scenes/RoboticsSceneInterface";
 
-import { MbrobotPlus } from "./game/robots/mbrobotPlus";
+import { MbrobotPlusV2 } from "./game/robots/mbrobotPlusV2";
 import { changeRobot, resetZoom, zoom } from "./game/scenes/SceneFunctions";
 
 import { parseMicroPythonOutput } from "@/devices/microbit/mbutils";
+import { flushWorkspace } from "@/file_system/fileWorkerClient";
 import { beforeExec } from "@/ui/Editor/editorUtils";
 import { getExecFlags } from "@/utils";
 import { userInputStore } from "../../UserInput/userInputStore";
 import { CalliopeBot } from "./game/robots/calliopeBot";
 import { Mbrobot } from "./game/robots/mbrobot";
+import { MbrobotPlus } from "./game/robots/mbrobotPlus";
 import { MbrobotPlusV3 } from "./game/robots/mbrobotPlusV3";
 import { simulatorLevelStore } from "./game/scenes/simulatorLevelStore";
 
 //Microcomputer Iframe
+let _colorCtx: CanvasRenderingContext2D | null = null;
+/**
+ * converts a color name or hex string to a numeric color.
+ * invalid names fall back to black.
+ */
+function parseCssColor(name: string): number {
+  if (!_colorCtx) {
+    _colorCtx = document.createElement("canvas").getContext("2d");
+  }
+  if (!_colorCtx) return 0xffffff;
+  _colorCtx.fillStyle = "#000000";
+  _colorCtx.fillStyle = name.trim();
+  return parseInt(_colorCtx.fillStyle.slice(1), 16);
+}
 
 /**
  * ref to check if iFrame was touched once to flash
@@ -325,6 +342,16 @@ const iframeTouched = ref(false);
  */
 var iframeSrc = ref("");
 
+/**
+ * Same-origin paths for the micro:bit/Calliope simulators, reverse-proxied
+ * in nginx.conf/vite.config.ts under these exact locations so the iframes
+ * never cross origins under COEP. Fixed here rather than via an env var:
+ * they're an internal detail of our own proxy routes, not something that's
+ * ever reconfigured externally.
+ */
+const MICROBIT_SIMULATOR_URL = "/microbit-sim/v/0.1/simulator.html?color=green";
+const CALLIOPE_SIMULATOR_URL = "/calliope-sim/simulator.html?color=%2342C8C8";
+
 //get Devce
 const { currentDevice, currentDeviceName } = storeToRefs(deviceStore());
 
@@ -334,14 +361,14 @@ const { currentDevice, currentDeviceName } = storeToRefs(deviceStore());
  */
 function updateSimulatorDevice(deviceName: string) {
   if (deviceName === "micro:bit") {
-    iframeSrc.value = import.meta.env.VITE_MICROBIT_SIMULATOR_URL;
+    iframeSrc.value = MICROBIT_SIMULATOR_URL;
     updateRobot("mb");
     iframeTouched.value = false;
   } else if (
     currentDeviceName.value === "Calliope mini 1/2" ||
     currentDeviceName.value === "Calliope mini 3"
   ) {
-    iframeSrc.value = import.meta.env.VITE_CALLIOPE_SIMULATOR_URL;
+    iframeSrc.value = CALLIOPE_SIMULATOR_URL;
     updateRobot("calli");
     iframeTouched.value = false;
   }
@@ -474,16 +501,12 @@ function messageListener(event: MessageEvent) {
           giveInputToMicrocomputerSimulator("" + res);
         }
       }
-      //IR sensor digital reads for Maqueen Plus V2
+      //IR sensor digital reads for Maqueen Plus
       else if (event.data?.data?.includes("IRSensorDigital")) {
         const res = event.data.data.split(" ");
         var result = -1;
         const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
-        if (
-          scene &&
-          (scene.robot instanceof MbrobotPlus ||
-            scene.robot instanceof MbrobotPlusV3)
-        ) {
+        if (scene && scene.robot instanceof MbrobotPlusV2) {
           switch (res[1]) {
             case "0": {
               result = scene.robot.infraredSensorRight2.output;
@@ -512,34 +535,36 @@ function messageListener(event: MessageEvent) {
           giveInputToMicrocomputerSimulator("" + result);
         }
       }
-      //IR sensor digital reads for Maqueen Plus V2
+      //IR sensor analog reads for Maqueen Plus V2/V3
       else if (event.data?.data?.includes("IRSensorAnalog")) {
-        console.log(event.data.data);
         const res = event.data.data.split(" ");
         var result = -1;
         const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
-        if (scene && scene.robot instanceof MbrobotPlus) {
+        if (scene && scene.robot instanceof MbrobotPlusV2) {
+          if (event.data.data.includes("IRSensorAnalog_high")) {
+            isInput = true;
+            giveInputToMicrocomputerSimulator("0");
+            return;
+          }
           switch (res[1]) {
             case "0": {
-              result =
-                scene.robot.infraredSensorRight2.output === 1 ? 230 : 100;
+              result = scene.robot.infraredSensorRight2.analogOutput;
               break;
             }
             case "1": {
-              result = scene.robot.infraredSensorRight.output === 1 ? 230 : 100;
+              result = scene.robot.infraredSensorRight.analogOutput;
               break;
             }
             case "2": {
-              result =
-                scene.robot.infraredSensorMidlle.output === 1 ? 230 : 100;
+              result = scene.robot.infraredSensorMidlle.analogOutput;
               break;
             }
             case "3": {
-              result = scene.robot.infraredSensorLeft.output === 1 ? 230 : 100;
+              result = scene.robot.infraredSensorLeft.analogOutput;
               break;
             }
             case "4": {
-              result = scene.robot.infraredSensorLeft2.output === 1 ? 230 : 100;
+              result = scene.robot.infraredSensorLeft2.analogOutput;
               break;
             }
           }
@@ -632,6 +657,7 @@ function messageListener(event: MessageEvent) {
           scene &&
           (scene.robot instanceof Mbrobot ||
             scene.robot instanceof MbrobotPlus ||
+            scene.robot instanceof MbrobotPlusV2 ||
             scene.robot instanceof MbrobotPlusV3)
         ) {
           switch (res[1]) {
@@ -684,6 +710,7 @@ function messageListener(event: MessageEvent) {
           scene &&
           (scene.robot instanceof Mbrobot ||
             scene.robot instanceof MbrobotPlus ||
+            scene.robot instanceof MbrobotPlusV2 ||
             scene.robot instanceof MbrobotPlusV3)
         ) {
           scene.robot.underGlowLED0.clear();
@@ -739,7 +766,11 @@ function messageListener(event: MessageEvent) {
       } else if (event.data?.data?.includes("setLED")) {
         const res = event.data.data.split(":");
         const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
-        if (scene && scene.robot instanceof MbrobotPlusV3) {
+        if (
+          scene &&
+          (scene.robot instanceof MbrobotPlus ||
+            scene.robot instanceof MbrobotPlusV3)
+        ) {
           if (event.data?.data?.includes("setLEDLeft")) {
             scene.robot.setLed(0, res[1]);
           } else if (event.data?.data?.includes("setLEDRight")) {
@@ -749,8 +780,105 @@ function messageListener(event: MessageEvent) {
             scene.robot.setLed(1, Number(res[2]));
           } else {
             scene.robot.setLed(0, Number(res[1]));
-            scene.robot.setLed(1, Number(res[1]));
+            scene.robot.setLed(1, Number(res.length > 2 ? res[2] : res[1]));
           }
+        }
+      } else if (event.data?.data?.includes("RobotContext.setStartPosition")) {
+        const match = event.data.data.match(
+          /setStartPosition\((-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\)/,
+        );
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && match) {
+          const playground = scene.levelStore.playgroundSize;
+          const worldX = (Number(match[1]) * playground.width) / 501;
+          const worldY = (Number(match[2]) * playground.height) / 501;
+          scene.startBox.setPosition(worldX, worldY);
+          scene.robot.setPosition(worldX, worldY);
+          scene.robot.rotationWithWheels(scene.robot.rotation);
+          //avoid a long connecting trace line after teleport
+          if (scene.lastTracePos) {
+            scene.lastTracePos = { x: worldX, y: worldY };
+          }
+        }
+      } else if (event.data?.data?.includes("RobotContext.setStartDirection")) {
+        const match = event.data.data.match(
+          /setStartDirection\((-?\d+(?:\.\d+)?)\)/,
+        );
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && match) {
+          const rotation = ((90 - Number(match[1])) * Math.PI) / 180;
+          scene.startBox.setRotation(rotation);
+          scene.robot.rotationWithWheels(rotation);
+        }
+      } else if (event.data?.data?.includes("RobotContext.enableTrace")) {
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && scene.enableTrace) {
+          scene.enableTrace(event.data.data.includes("True"));
+        }
+      } else if (event.data?.data?.includes("RobotContext.enableRotCenter")) {
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && scene.enableRotCenter) {
+          scene.enableRotCenter(event.data.data.includes("True"));
+        }
+      } else if (event.data?.data?.includes("RobotContext.useBackground")) {
+        const m = event.data.data.match(/useBackground\((.*)\)/);
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && m && scene.useBackground) {
+          scene.useBackground(m[1]);
+        }
+      } else if (event.data?.data?.includes("RobotContext.useObstacle")) {
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        const m3 = event.data.data.match(
+          /useObstacle\((.+),\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\)/,
+        );
+        if (scene && m3 && scene.useObstacle) {
+          scene.useObstacle(m3[1], Number(m3[2]), Number(m3[3]));
+        } else if (scene) {
+          const m1 = event.data.data.match(/useObstacle\((.*)\)/);
+          if (m1 && scene.useObstacleField) {
+            scene.useObstacleField(m1[1]);
+          }
+        }
+      } else if (event.data?.data?.includes("RobotContext.useTarget")) {
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        const m = event.data.data.match(
+          /useTarget\((.+?);(\[.*\]);(-?\d+(?:\.\d+)?);(-?\d+(?:\.\d+)?)\)/,
+        );
+        if (scene && m && scene.useTarget) {
+          let mesh: number[][] = [];
+          try {
+            mesh = JSON.parse(m[2]);
+          } catch {}
+          scene.useTarget(m[1], mesh, Number(m[3]), Number(m[4]));
+        }
+      }
+      //Ultrasonic beam area visualization
+      else if (event.data?.data?.includes("setBeamAreaColor")) {
+        const m = event.data.data.match(/setBeamAreaColor\((.*)\)/);
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && m) {
+          scene.robot.ultrasonicSensor?.setBeamAreaColor(parseCssColor(m[1]));
+        }
+      } else if (event.data?.data?.includes("setProximityCircleColor")) {
+        const m = event.data.data.match(/setProximityCircleColor\((.*)\)/);
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && m) {
+          scene.robot.ultrasonicSensor?.setProximityCircleColor(
+            parseCssColor(m[1]),
+          );
+        }
+      } else if (event.data?.data?.includes("setMeshTriangleColor")) {
+        const m = event.data.data.match(/setMeshTriangleColor\((.*)\)/);
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene && m) {
+          scene.robot.ultrasonicSensor?.setMeshTriangleColor(
+            parseCssColor(m[1]),
+          );
+        }
+      } else if (event.data?.data?.includes("eraseBeamArea")) {
+        const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+        if (scene) {
+          scene.robot.ultrasonicSensor?.eraseBeamArea();
         }
       }
     }
@@ -818,22 +946,48 @@ async function clearOutput() {
 async function startMicrocomputerSimulator() {
   await clearOutput();
 
-  //change Robot in scene
-  const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
-  if (scene) {
-    if (codeStore().code.includes("mbrobot_plusV2")) {
-      updateRobot("mbplus");
-    } else if (codeStore().code.includes("mbrobot_plusV3")) {
-      updateRobot("mbplusV3");
-    } else if (codeStore().code.includes("mbrobot")) {
-      updateRobot("mb");
-    } else if (codeStore().code.includes("callibot")) {
-      updateRobot("calli");
+  //robotics simulator is hidden by default: show it when robot code runs
+  const code = codeStore().code;
+  const usesRobot =
+    code.includes("mbrobot") ||
+    code.includes("callibot") ||
+    code.includes("callimk");
+
+  if (!usesRobot) {
+    //keep the simulator open if a playground was loaded from the URL
+    if (!playgroundFromURL.value) {
+      showSimulator.value = false;
     }
-    await reloadScene();
+  } else {
+    showSimulator.value = true;
+    //wait until the phaser scene exist
+    if (!phaserRef.value?.scene) {
+      await new Promise<void>((resolve) => {
+        EventBus.once("current-scene-ready", resolve);
+        setTimeout(resolve, 30000);
+      });
+    }
+    //change Robot in scene
+    const scene = toRaw(phaserRef.value?.scene) as RoboticsSceneInterface;
+    if (scene) {
+      if (code.includes("mbrobot_plusV2")) {
+        updateRobot("mbplusV2");
+      } else if (code.includes("mbrobot_plusV3")) {
+        updateRobot("mbplusV3");
+      } else if (code.includes("mbrobot_plus")) {
+        updateRobot("mbplus");
+      } else if (code.includes("mbrobot")) {
+        updateRobot("mb");
+      } else if (code.includes("callibot")) {
+        updateRobot("calli");
+      }
+      await reloadScene();
+    }
   }
 
   if (currentDevice.value?.runCode) {
+    await codeStore().autoSave();
+    await flushWorkspace();
     let code = beforeExec(getExecFlags(), codeStore().code);
     if (code) {
       currentDevice.value.runCode(code);
@@ -866,7 +1020,17 @@ async function reload() {
 /**
  * ref to show/hide simulator
  */
-const showSimulator = ref(true);
+//show the simulator when a playground was loaded from the URL, including
+//when it was already loaded before this component mounted (e.g. main.ts's
+//setupWTP() applies the playground config synchronously, in the same tick
+//that adds the "simulator" tab, so by the time this component's setup runs
+//playgroundFromURL may already be true - reading it directly here avoids
+//relying on watch()'s immediate callback to observe that initial value).
+const { playgroundFromURL } = storeToRefs(simulatorLevelStore());
+const showSimulator = ref(playgroundFromURL.value);
+watch(playgroundFromURL, (v) => {
+  if (v) showSimulator.value = true;
+});
 /**
  * function to toggle if simulator is shown
  */
@@ -1008,6 +1172,18 @@ const toggle = ref("0");
 updateSimulatorDevice(currentDeviceName.value);
 </script>
 <style scoped>
+/* The toolbar overlay's content box spans the whole pane, so with scrim off it
+   still swallowed clicks in the gaps between the buttons - dragging or drawing
+   near the top of the playground did nothing. Only the controls themselves
+   should take pointer events; everything else falls through to the canvas. */
+.simulator-tools :deep(.v-overlay__content) {
+  pointer-events: none;
+}
+
+.simulator-tools :deep(.v-overlay__content) > * {
+  pointer-events: auto;
+}
+
 .menu-container {
   position: relative;
   display: inline-block;
@@ -1028,11 +1204,15 @@ updateSimulatorDevice(currentDeviceName.value);
   z-index: 1000; /* Ensures it's above other elements */
 }
 iframe {
-  padding-left: 8%;
-  padding-right: 8%;
-  padding-bottom: 8%;
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-bottom: 16px;
   height: auto;
   width: 100%;
+  max-width: 500px;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
   aspect-ratio: 16 / 13;
 }
 </style>

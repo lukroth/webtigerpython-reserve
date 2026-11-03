@@ -1,17 +1,18 @@
 import asyncio
-import PIXI
+import inspect
 import math
 from enum import Enum
-import inspect
-import gpanel_js
-from pyodide.ffi import create_proxy
-from typing import Callable
-from js import Uint8Array
 from time import sleep
-from TigerPython import Color, makeColor, NotImplementedError
+from typing import Callable
+
+import gpanel_js
+import js
+import PIXI
+from js import Uint8Array
+from pyodide.ffi import create_proxy
 from runner import is_async
 from runner.runner import defaultrunner
-import js
+from TigerPython import Color, NotImplementedError, makeColor
 
 ASYNCIO_SLEEP_TIME = 1e-3
 
@@ -66,16 +67,26 @@ class EventTypes(Enum):
     contextmenu = "contextmenu"
 
 
-# Contains the Pyodide proxy objects for callback functions
-# Need to persist across different runs so that they can be
-# properly destroyed
+# Contains the (target, dom_type, proxy) triples for active event listeners.
+# Persisted across runs so the proxies can be removed + destroyed cleanly.
 active_proxies = []
 error_list = []
 
 
+# Physical-key `event.code` → legacy `keyCode` mapping. Kept identical to
+# the TS `codeToKeyCodeMapping` in `src/keyBoardState.ts`; gpanel handlers
+# expect these numeric values regardless of the running browser.
+_KEYCODE_MAP = gpanel_js.codeToKeyCodeMapping.to_py()
+
+_KEYBOARD_TYPES = {"keydown", "keyup"}
+
+
 class GPanel:
-    CANVAS_HEIGHT = 500
-    CANVAS_WIDTH = 500
+    # None until either gpanel.resize(...) sets them explicitly or __init__
+    # pulls the size from the host canvas exposed by the DOM shim.
+    CANVAS_WIDTH = None
+    CANVAS_HEIGHT = None
+    IMAGE_REFERENCE_SIZE = 600
 
     def __init__(
         self,
@@ -101,8 +112,17 @@ class GPanel:
         self.xmax = 1
         self.ymin = 0
         self.ymax = 1
+        # If user code did not call gpanel.resize(...) explicitly, adopt the
+        # host canvas size exposed by the DOM shim, square-cropped to the
+        # short side to preserve GPanel's square-canvas assumption.
+        if GPanel.CANVAS_WIDTH is None:
+            side = int(min(js.canvas.width, js.canvas.height))
+            GPanel.CANVAS_WIDTH = side
+            GPanel.CANVAS_HEIGHT = side
         self.canvasHeight = GPanel.CANVAS_HEIGHT
         self.canvasWidth = GPanel.CANVAS_WIDTH
+        self.imageReferenceWidth = GPanel.IMAGE_REFERENCE_SIZE
+        self.imageReferenceHeight = GPanel.IMAGE_REFERENCE_SIZE
         self.bottomLeftOrigin = True
         self.isDisposedBool = False
         if len(args) == 0:
@@ -112,6 +132,8 @@ class GPanel:
             self.window(0, args[0].width, 0, args[0].height)
             self.canvasHeight = args[0].height
             self.canvasWidth = args[0].width
+            self.imageReferenceWidth = args[0].width
+            self.imageReferenceHeight = args[0].height
         elif len(args) == 4:
             self.window(args[0], args[1], args[2], args[3])
         else:
@@ -129,7 +151,6 @@ class GPanel:
         # `graphics.lineStyle(0)` to properly reset the fill and line styles for the
         # next draw operation
         self.graphics = PIXI.Graphics.new()
-        import js
         self._app = PIXI.Application.new()
 
         self._app.stage.addChild(self.bgGraphics)
@@ -218,77 +239,79 @@ class GPanel:
     def addEvent(self, ty: EventTypes, cb: Callable, code=False):
         import inspect
         """
-        Adds a callback proxy to a defined event. Events are
-        triggered even after the program ends.
+        Adds a callback proxy to a DOM event. Registers directly on the fake
+        canvas (mouse events) or fake window (keyboard events) exposed by
+        the DOM shim — same mechanism used by pygame etc. Events keep firing
+        after the program ends, until `clearProxies` runs.
         """
 
         if hasattr(cb, "__async_version__"):
             cb = cb.__async_version__
 
-        def isDrag(dataty):
-            return (
-                self.isDragging
-                and EventTypes(dataty) == EventTypes.mousemove
-                and ty == EventTypes.drag
-            )
+        # `EventTypes.drag` is synthetic: it's a pointermove that only counts
+        # while the user is dragging. Everything else maps 1:1 to the DOM.
+        dom_type = "pointermove" if ty == EventTypes.drag else ty.value
+        target = js.window if ty.value in _KEYBOARD_TYPES else js.canvas
+        is_keyboard = ty.value in _KEYBOARD_TYPES
 
-        async def checkedCallback(event):
-            """
-            Every callback is wrapped with this function
-            to ensure that a given postmessage event contains
-            the correct data and event we're expecting
-            """
+        async def handler(event):
             try:
-                if not hasattr(event, "data"):
-                    return
-                data = event.data
-                if not hasattr(data, "type"):
-                    return
-                # if ty="drag", data.type is allowed to be "mousemove"
-                if data.type not in [e.value for e in EventTypes] or (
-                    ty != EventTypes(data.type) and not isDrag(data.type)
-                ):
+                if ty == EventTypes.drag and not self.isDragging:
                     return
                 args = inspect.signature(cb).parameters
                 argc = len(args)
-                if hasattr(data, "x") and hasattr(data, "y") and argc == 2:  # mouse events
-                    x, y = self.__convertCoordsToGPanel(data.x, data.y)
-                    if data.button == 0:
+
+                if not is_keyboard:  # mouse-family event
+                    rect = js.canvas.getBoundingClientRect()
+                    x_raw = event.clientX - rect.left
+                    y_raw = event.clientY - rect.top
+                    if x_raw < 0 or y_raw < 0:
+                        return
+                    x, y = self.__convertCoordsToGPanel(x_raw, y_raw)
+                    if event.button == 0:
                         self.leftClicked = True
-                    elif data.button == 2:
+                    elif event.button == 2:
                         self.rightClicked = True
-                    if inspect.iscoroutinefunction(cb):
-                        await cb(x, y)
+                    if argc == 2:
+                        if inspect.iscoroutinefunction(cb):
+                            await cb(x, y)
+                        else:
+                            cb(x, y)
                     else:
-                        cb(x, y)
-                elif hasattr(data, "key") and hasattr(data, "keyCode") and argc == 2:  # keyboard
-                    if inspect.iscoroutinefunction(cb):
-                        await cb(data.key, data.keyCode)
+                        if inspect.iscoroutinefunction(cb):
+                            await cb()
+                        else:
+                            cb()
+                else:  # keyboard event
+                    keyCode = _KEYCODE_MAP.get(event.code, 0)
+                    if argc == 2:
+                        if inspect.iscoroutinefunction(cb):
+                            await cb(event.key, keyCode)
+                        else:
+                            cb(event.key, keyCode)
+                    elif argc == 1 and not code:
+                        if inspect.iscoroutinefunction(cb):
+                            await cb(event.key)
+                        else:
+                            cb(event.key)
+                    elif argc == 1 and code:
+                        if inspect.iscoroutinefunction(cb):
+                            await cb(keyCode)
+                        else:
+                            cb(keyCode)
                     else:
-                        cb(data.key, data.keyCode)
-                elif hasattr(data, "key") and hasattr(data, "keyCode") and argc == 1 and not code:  # keyboard
-                    if inspect.iscoroutinefunction(cb):
-                        await cb(data.key)
-                    else:
-                        cb(data.key)
-                elif hasattr(data, "key") and hasattr(data, "keyCode") and argc == 1 and code:  # keyboard
-                    if inspect.iscoroutinefunction(cb):
-                        await cb(data.keyCode)
-                    else:
-                        cb(data.keyCode)
-                else:
-                    if inspect.iscoroutinefunction(cb):
-                        await cb()
-                    else:
-                        cb()
+                        if inspect.iscoroutinefunction(cb):
+                            await cb()
+                        else:
+                            cb()
             except Exception as e:
                 global error_list
                 error_list.append(e)
 
-        proxy = create_proxy(checkedCallback)
+        proxy = create_proxy(handler)
         global active_proxies
-        active_proxies.append(proxy)
-        js.addEventListener("message", proxy)
+        active_proxies.append((target, dom_type, proxy))
+        target.addEventListener(dom_type, proxy)
 
     def increase_object_count(self):
         """
@@ -316,8 +339,8 @@ class GPanel:
         be garbage collected.
         """
         global active_proxies
-        for p in active_proxies:
-            js.removeEventListener("message", p)
+        for target, dom_type, p in active_proxies:
+            target.removeEventListener(dom_type, p)
             p.destroy()
         active_proxies = []
         global error_list
@@ -352,18 +375,22 @@ class GPanel:
         import pyodide_js
         canvas = pyodide_js.canvas.getCanvas2D()
         rect = canvas.getBoundingClientRect()
-        scale_x = canvas.width / rect.width
-        scale_y = canvas.height / rect.height
+        rect_width = rect.width or canvas.width
+        rect_height = rect.height or canvas.height
+        scale_x = canvas.width / rect_width if rect_width else 1
+        scale_y = canvas.height / rect_height if rect_height else 1
         x = x * scale_x
         y = y * scale_y
-        
+
         x_scale = self.xmax - self.xmin
         y_scale = self.ymax - self.ymin
-        x_new = self.xmin + x_scale * x / self.winWidth
+        win_width = self.winWidth or 1
+        win_height = self.winHeight or 1
+        x_new = self.xmin + x_scale * x / win_width
         if self.bottomLeftOrigin:
-            y_new = self.ymax - y_scale * y / self.winHeight
+            y_new = self.ymax - y_scale * y / win_height
         else:
-            y_new = self.ymin + y_scale * y / self.winHeight
+            y_new = self.ymin + y_scale * y / win_height
         return x_new, y_new
 
     async def flatten(self):
@@ -374,8 +401,8 @@ class GPanel:
         await asyncio.sleep(ASYNCIO_SLEEP_TIME)
         texture = gpanel_js.takeScreenshot(self._app)
         sprite = PIXI.Sprite.new(texture)
-        sprite.x = -1
-        sprite.y = -1
+        sprite.x = 0
+        sprite.y = 0
         self._app.stage.removeChildren()
         self.graphics.clear()
         self._app.stage.addChild(self.bgGraphics)
@@ -383,6 +410,37 @@ class GPanel:
         self._app.stage.addChild(self.graphics)
         if hasattr(self, "fixedContainer"):
             self._app.stage.addChild(self.fixedContainer)
+        if getattr(self, "_lastFlattenedTexture", None) is not None:
+            self._lastFlattenedTexture.destroy(True)
+        self._lastFlattenedTexture = texture
+
+    def toWindowX(self, pixelX):
+        return self.xmin + (self.xmax - self.xmin) * pixelX / self.imageReferenceWidth
+
+    def toWindowY(self, pixelY):
+        scale = (self.ymax - self.ymin) * pixelY / self.imageReferenceHeight
+        if self.bottomLeftOrigin:
+            return self.ymax - scale
+        return self.ymin + scale
+
+    def toWindowWidth(self, pixelWidth):
+        return (self.xmax - self.xmin) * pixelWidth / self.imageReferenceWidth
+
+    def toWindowHeight(self, pixelHeight):
+        return (self.ymax - self.ymin) * pixelHeight / self.imageReferenceHeight
+
+    def toUserX(self, userX):
+        return round((userX - self.xmin) / (self.xmax - self.xmin) * self.imageReferenceWidth)
+
+    def toUserY(self, userY):
+        pixelY = (userY - self.ymin) / (self.ymax - self.ymin) * self.imageReferenceHeight
+        return round(self.imageReferenceHeight - pixelY if self.bottomLeftOrigin else pixelY)
+
+    def toUserWidth(self, userWidth):
+        return round(userWidth / (self.xmax - self.xmin) * self.imageReferenceWidth)
+
+    def toUserHeight(self, userHeight):
+        return round(userHeight / (self.ymax - self.ymin) * self.imageReferenceHeight)
 
     def window(self, xmin, xmax, ymin, ymax):
         """
@@ -401,6 +459,8 @@ class GPanel:
     def windowSize(self, x, y):
         self.canvasHeight = y
         self.canvasWidth = x
+        self.imageReferenceWidth = x
+        self.imageReferenceHeight = y
         self._app.renderer.render.resize(x, y)
 
     def erase(self):
@@ -412,8 +472,6 @@ class GPanel:
         self.graphics.clear()
         self._app.stage.addChild(self.bgGraphics)
         self._app.stage.addChild(self.graphics)
-        self._app.render.backgroundColor = 0xFFFFFF
-        self.bgGraphics.tint = 0xFFFFFF
 
     def setBgColor(self, color: Color):
         """
@@ -870,3 +928,102 @@ class GPanel:
         # if hasattr(self, "statusText"):
         #     self.statusText.text = text
         #     self._app.renderer.render(self._app.stage)
+
+    def getImage(self, path: str):
+        return str(path)
+
+    def image(self, path: str, x: float, y: float):
+        # Cache initialisieren falls nötig
+        if not hasattr(self, '_texture_cache'):
+            self._texture_cache = {}
+
+        # Wenn Texture schon im Cache → sofort Sprite erstellen (synchron, kein Flackern)
+        if path in self._texture_cache:
+            self.__addImageSprite(self._texture_cache[path], x, y)
+            return
+
+        # Erstes Mal: async laden und cachen
+        async def _load():
+            force_png = False
+            if path.startswith(("http://", "https://")):
+                load_path = path
+            elif path.startswith("sprites/"):
+                normalized_path = path.replace("\\", "/")
+                try:
+                    load_path = await self.__buildDataUrl(normalized_path)
+                    if path.lower().endswith(".gif"):
+                        load_path = load_path.replace("data:image/gif;base64,", "data:image/png;base64,")
+                        force_png = True
+                except Exception:
+                    load_path = f"/assets/jython_assets/{normalized_path}"
+                    force_png = path.lower().endswith(".gif")
+            else:
+                try:
+                    load_path = await self.__buildDataUrl(path)
+                except Exception:
+                    return
+            try:
+                if force_png:
+                    if load_path.startswith("data:"):
+                        texture = await PIXI.Assets.load(load_path)
+                    else:
+                        response = await js.fetch(load_path)
+                        buffer = await response.arrayBuffer()
+                        b64 = __import__('base64').b64encode(
+                            bytes(js.Uint8Array.new(buffer).to_py())
+                        ).decode()
+                        texture = await PIXI.Assets.load(f"data:image/png;base64,{b64}")
+                elif path.lower().endswith(".gif"):
+                    # GIFs als statisches PNG cachen für Performance
+                    if load_path.startswith("data:"):
+                        texture = await PIXI.Assets.load(
+                            load_path.replace("data:image/gif;base64,", "data:image/png;base64,")
+                        )
+                    else:
+                        response = await js.fetch(load_path)
+                        buffer = await response.arrayBuffer()
+                        b64 = __import__('base64').b64encode(
+                            bytes(js.Uint8Array.new(buffer).to_py())
+                        ).decode()
+                        texture = await PIXI.Assets.load(f"data:image/png;base64,{b64}")
+                else:
+                    texture = await PIXI.Assets.load(load_path)
+                # Im Cache speichern
+                self._texture_cache[path] = texture
+
+                # Sprite anzeigen
+                self.__addImageSprite(texture, x, y)
+            except Exception as e:
+                raise ValueError(f"Fehler beim Laden von '{path}': {e}") from e
+        
+        asyncio.ensure_future(_load())
+
+    def __addImageSprite(self, texture, x: float, y: float):
+        sprite = PIXI.Sprite.new(texture)
+        sprite.scale.set(
+            self.winWidth / self.imageReferenceWidth,
+            self.winHeight / self.imageReferenceHeight,
+        )
+        x_pixi, y_pixi = self.__convertCoordsToPixiJS(x, y)
+        sprite.x = x_pixi
+        sprite.y = y_pixi - sprite.height
+        self._app.stage.addChild(sprite)
+
+    async def __buildDataUrl(self, path: str) -> str | None:
+        import base64
+        MIME_TYPES = {
+            "jpg": "image/jpeg", "jpeg": "image/jpeg",
+            "png": "image/png",  "gif": "image/gif",
+            "webp": "image/webp",
+        }
+
+        with open(path, "rb") as f:
+            file_data = f.read()
+        ext = path.rsplit(".", 1)[-1].lower()
+        mime = MIME_TYPES.get(ext, f"image/{ext}")
+        try:
+            b64 = base64.b64encode(file_data).decode()
+        except Exception as e:
+            raise ValueError(f"Fehler bei Konvertierung von '{path}': {e}") from e
+
+        return f"data:{mime};base64,{b64}"

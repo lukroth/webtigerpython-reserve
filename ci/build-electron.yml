@@ -1,0 +1,289 @@
+.main-push-rules: &main_push_rules
+  - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'
+
+.develop-push-rules: &develop_push_rules
+  - if: '$CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"'
+
+# Rebuilds the prebaked electron CI image. Manual: it only needs running when
+# build/DockerfileCI changes, and every other job just pulls the result.
+#
+# Auth and registry follow build-wtp in .gitlab-ci.yml - DOCKER_AUTH_CONFIG is
+# a file-type CI variable, and CI_DOCKER_REGISTRY is where this project's
+# images already go.
+build-ci-image:
+  stage: test
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  rules:
+    - when: manual
+      allow_failure: true
+  script:
+    - mkdir -pvm 750 /kaniko/.docker
+    - cp ${DOCKER_AUTH_CONFIG} /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}/"
+      --dockerfile "${CI_PROJECT_DIR}/build/DockerfileCI"
+      --destination ${CI_DOCKER_REGISTRY}/electron-builder:latest
+
+.electron-cache: &electron_cache
+  - key:
+      files:
+        - package-lock.json
+      prefix: "node-$CI_JOB_IMAGE"
+    paths:
+      - node_modules/
+  - key:
+      files:
+        - requirements.txt
+      prefix: "venv-$CI_JOB_IMAGE"
+    paths:
+      - .venv/
+  # Caches the ~52 KB build_filefs.py produces rather than the 1.7 GB emsdk
+  # that produces it - on a hit the script skips the toolchain entirely.
+  # Duplicated from .gitlab-ci.yml because YAML anchors do not cross `include`
+  # boundaries; keep the two in step.
+  - key:
+      files:
+        - src/file_system/memfs/stub.c
+        - scripts/build/build_filefs.py
+      prefix: "filefs"
+    paths:
+      - src/file_system/memfs/filefs.js
+      - src/file_system/memfs/.filefs-stamp
+      - public/memfs/filefs.wasm
+  # buildpackage skips the jsDelivr fetch when .fetched matches PYGAME_REF,
+  # which also takes the CDN out of the build's critical path.
+  - key: "pygame-examples-v1"
+    paths:
+      - src/python/pygame_examples/
+
+.electron-linux-base:
+  stage: build
+  # Prebaked from build/DockerfileCI - see build-ci-image above. That job has
+  # to have run once, or this pull fails.
+  image: ${CI_DOCKER_REGISTRY}/electron-builder:latest
+  cache: *electron_cache
+  variables:
+    RUNNER_SCRIPT_TIMEOUT: 2h
+    KUBERNETES_MEMORY_LIMIT: "32G"
+    KUBERNETES_CPU_LIMIT: "8"
+  before_script:
+    - ln -sf "$(command -v pip3)" /usr/local/bin/pip
+    - ln -sf "$(command -v python3)" /usr/local/bin/python
+    - npm run setup
+
+# Every merge request aimed at develop or main, and nothing else - the
+# target branch is what decides, not the source branch's name.
+.merge-request-rules: &merge_request_rules
+  - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop"'
+  - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+
+# Gate for merge requests: proves the desktop app still builds before anyone
+# can merge, instead of finding out on the next push to develop or main.
+#
+# Packages but never makes - the deb/rpm/dmg/squirrel makers are what the
+# release jobs are for, and skipping them keeps this quick enough to block an
+# MR on. win32 cross-builds from the same image, so it costs only the extra
+# packaging step; macOS cannot be cross-built and has its own job below.
+build-electron-test:
+  stage: test
+  image: electronuserland/builder:wine
+  rules: *merge_request_rules
+  variables:
+    RUNNER_SCRIPT_TIMEOUT: 1h
+    KUBERNETES_MEMORY_LIMIT: "16G"
+    KUBERNETES_CPU_LIMIT: "4"
+  before_script:
+    # No mono-complete: it is only needed by the Windows Squirrel maker and
+    # pulls in ~180 packages, which this job never uses.
+    - apt-get update && apt-get install -y python3 python3-pip python3-venv
+    - ln -sf "$(command -v pip3)" /usr/local/bin/pip
+    - ln -sf "$(command -v python3)" /usr/local/bin/python
+    - npm run setup
+  script:
+    - npm run build:electron -- --platform linux
+    # Forge has been seen to finish while its own Vite output was still being
+    # written, leaving an unpackaged app behind, so check the artefacts the
+    # packager needs rather than trusting the exit code alone.
+    - test -f .vite/build/main.js
+    - test -f .vite/build/preload.js
+    - test -d .vite/renderer/main_window
+    - test -d out
+    # Same image, so win32 costs only the packaging step. No mono needed:
+    # that is the Squirrel maker's dependency, and no maker runs here.
+    - npx electron-forge package --platform win32
+    - test -d out
+
+# macOS cannot be cross-built, so it needs its own runner. This stops after
+# the build rather than packaging a DMG: both CI failures so far (the missing
+# venv and the empty CA store in the python.org build) happened during setup
+# and build, so this catches that class without paying for packaging on a
+# scarce runner.
+build-electron-test-macos:
+  extends: .electron-macos-base
+  stage: test
+  rules: *merge_request_rules
+  script:
+    - source venv/bin/activate
+    - npm run build
+
+.electron-macos-base:
+  stage: build
+  tags:
+    - macos
+  cache: *electron_cache
+  before_script:
+    - python3 -m venv venv
+    - source venv/bin/activate
+    - pip install --upgrade pip
+    - npm run setup
+
+build-electron-linux:
+  extends: .electron-linux-base
+  rules: *main_push_rules
+  script:
+    - VERSION=$(node -e "console.log(require('./package.json').version)")
+    - npm run build:electron -- --platform linux
+    - npm run make:electron -- --skip-package --platform linux
+    - mkdir -p binaries-dist-linux
+    - find out/make -type f -name "*.deb" -exec cp {} binaries-dist-linux/ \;
+    - DEB_FILE=$(find binaries-dist-linux -type f -name "*.deb" -exec basename {} \; | head -n 1)
+    - echo "VERSION=$VERSION" > linux-variables.env
+    - echo "DEB_FILENAME=${DEB_FILE:-none}" > linux-variables.env
+  artifacts:
+    reports:
+      dotenv: linux-variables.env
+    name: "electron-binaries-linux-$CI_COMMIT_REF_SLUG"
+    paths:
+      - binaries-dist-linux/
+    expire_in: never
+    when: on_success
+
+build-electron-win32:
+  extends: .electron-linux-base
+  rules: *main_push_rules
+  # Squirrel fails to pack the installer on the runner; the deployment must not wait for it.
+  allow_failure: true
+  script:
+    - VERSION=$(node -e "console.log(require('./package.json').version)")
+    - npm run build:electron -- --platform win32
+    - npm run make:electron -- --skip-package --platform win32
+    - mkdir -p binaries-dist-win32
+    - find out/make -type f -name "*.exe" -exec cp {} binaries-dist-win32/ \;
+    - EXE_FILE=$(find binaries-dist-win32 -type f -name "*.exe" -exec basename {} \; | head -n 1)
+    - echo "VERSION=$VERSION" > win32-variables.env
+    - echo "EXE_FILENAME=${EXE_FILE:-none}" >> win32-variables.env
+  artifacts:
+    reports:
+      dotenv: win32-variables.env
+    name: "electron-binaries-win32-$CI_COMMIT_REF_SLUG"
+    paths:
+      - binaries-dist-win32/
+    expire_in: never
+    when: on_success
+
+build-electron-macos-x64:
+  extends: .electron-macos-base
+  rules: *main_push_rules
+  script:
+    - VERSION=$(node -e "console.log(require('./package.json').version)")
+    - source venv/bin/activate
+    - npm run build:electron -- --platform darwin --arch x64
+    - npm run make:electron -- --skip-package --platform darwin --arch x64
+    - mkdir -p binaries-dist-macos-x64
+    - find out/make -type f -name "*x64*.dmg" -exec cp {} binaries-dist-macos-x64/ \; 2>/dev/null || true
+    - DMG_X64_FILE=$(find binaries-dist-macos-x64 -type f -name "*.dmg" -exec basename {} \; 2>/dev/null | head -n 1)
+    - |
+      if [ -z "$DMG_X64_FILE" ] && [ -d out/make ]; then
+        DMG_X64_FILE=$(find out/make -type f -name "*x64*.dmg" -exec basename {} \; 2>/dev/null | head -n 1)
+      fi
+    - echo "VERSION=$VERSION" > macos-x64-variables.env
+    - echo "DMG_X64_FILENAME=${DMG_X64_FILE:-none}" >> macos-x64-variables.env
+  artifacts:
+    reports:
+      dotenv: macos-x64-variables.env
+    name: "electron-binaries-macos-x64-$CI_COMMIT_REF_SLUG"
+    paths:
+      - binaries-dist-macos-x64/
+    expire_in: never
+    when: on_success
+
+build-electron-macos-arm64:
+  extends: .electron-macos-base
+  rules: *main_push_rules
+  script:
+    - VERSION=$(node -e "console.log(require('./package.json').version)")
+    - source venv/bin/activate
+    - npm run build:electron -- --platform darwin --arch arm64
+    - npm run make:electron -- --skip-package --platform darwin --arch arm64
+    - mkdir -p binaries-dist-macos-arm64
+    - find out/make -type f -name "*arm64*.dmg" -exec cp {} binaries-dist-macos-arm64/ \; 2>/dev/null || true
+    - DMG_ARM64_FILE=$(find binaries-dist-macos-arm64 -type f -name "*.dmg" -exec basename {} \; 2>/dev/null | head -n 1)
+    - |
+      if [ -z "$DMG_ARM64_FILE" ] && [ -d out/make ]; then
+        DMG_ARM64_FILE=$(find out/make -type f -name "*arm64*.dmg" -exec basename {} \; 2>/dev/null | head -n 1)
+      fi
+    - echo "VERSION=$VERSION" > macos-arm64-variables.env
+    - echo "DMG_ARM64_FILENAME=${DMG_ARM64_FILE:-none}" >> macos-arm64-variables.env
+  artifacts:
+    reports:
+      dotenv: macos-arm64-variables.env
+    name: "electron-binaries-macos-arm64-$CI_COMMIT_REF_SLUG"
+    paths:
+      - binaries-dist-macos-arm64/
+    expire_in: never
+    when: on_success
+
+release-electron:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'
+      variables:
+        RELEASE_LABEL: ""
+        RELEASE_SUFFIX: ""
+  needs:
+    - job: build-electron-linux
+      artifacts: true
+    - job: build-electron-win32
+      artifacts: true
+    - job: build-electron-macos-x64
+      artifacts: true
+    - job: build-electron-macos-arm64
+      artifacts: true
+  script:
+    - echo "Creating release for version $VERSION$RELEASE_SUFFIX on $CI_COMMIT_BRANCH"
+  release:
+    name: "WebTigerPython$RELEASE_LABEL v$VERSION"
+    description: |-
+      Automated release for WebTigerPython$RELEASE_LABEL v$VERSION built from commit $CI_COMMIT_SHORT_SHA. Includes Windows, Linux, and macOS artifacts.
+
+      ### What to Download
+
+      | Operating System      | Format | Download Link |
+      | --------------------- | ------ | ------------- |
+      | Windows               | \`.exe\` | [WebTigerPython for Windows](${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-win32/${EXE_FILENAME}?job=build-electron-win32) |
+      | macOS (Apple Silicon) | \`.dmg\` | [WebTigerPython for macOS (Apple Silicon)](${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-macos-arm64/${DMG_ARM64_FILENAME}?job=build-electron-macos-arm64) |
+      | macOS (Intel)         | \`.dmg\` | [WebTigerPython for macOS (Intel)](${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-macos-x64/${DMG_X64_FILENAME}?job=build-electron-macos-x64) |
+      | Linux                 | \`.deb\` | [WebTigerPython for Linux](${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-linux/${DEB_FILENAME}?job=build-electron-linux) |
+
+      ### Running on Windows and macOS
+
+      WebTigerPython is not yet code-signed, so Windows and macOS may show warnings when launching the app. 
+
+      - **Windows**: When launching the app, you may see a Windows Defender SmartScreen warning.
+          - Click 'More info' → 'Run anyway' to proceed.
+      - **macOS**: You'll need to remove the quarantine flag after installation, otherwise macOS may report the app as corrupted:
+          - \`xattr -dr com.apple.quarantine /Applications/WebTigerPython.app\`
+    tag_name: "v$VERSION$RELEASE_SUFFIX-$CI_COMMIT_SHORT_SHA"
+    assets:
+      links:
+        - name: "Windows Installer ($EXE_FILENAME)"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-win32/${EXE_FILENAME}?job=build-electron-win32"
+        - name: "Linux Package ($DEB_FILENAME)"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-linux/${DEB_FILENAME}?job=build-electron-linux"
+        - name: "macOS Disk Image (Intel, $DMG_X64_FILENAME)"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-macos-x64/${DMG_X64_FILENAME}?job=build-electron-macos-x64"
+        - name: "macOS Disk Image (Apple Silicon, $DMG_ARM64_FILENAME)"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_REF_NAME}/raw/binaries-dist-macos-arm64/${DMG_ARM64_FILENAME}?job=build-electron-macos-arm64"

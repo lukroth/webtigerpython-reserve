@@ -1,4 +1,5 @@
 import { appStateStore } from "@/appStateStore";
+import { replaceTPloops } from "@/TigerPythonUtils";
 import { consoleStore } from "@/ui/Console/consoleStore";
 import { codeStore } from "@/ui/Editor/codeStore";
 import { toolTipStore } from "@/ui/Editor/extensions/codeErrorTooltipStore";
@@ -123,5 +124,8 @@ export function clearMicroPythonOutput() {
  * @returns python minifications, that are not visible to the user but safe space
  */
 export function hiddenPythonMinify(code: string): string {
-  return code.replace(/ {4}/g, "\t");
+  // Code sent to the microbit simulator/device never goes through pyodide's
+  // runner.py, which is where TigerPython syntax (e.g. "repeat:") normally
+  // gets rewritten to plain Python - so it has to happen here instead.
+  return replaceTPloops(code).replace(/ {4}/g, "\t");
 }

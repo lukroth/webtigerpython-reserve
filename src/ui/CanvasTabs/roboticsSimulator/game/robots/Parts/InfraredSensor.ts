@@ -1,7 +1,7 @@
 import { BodyType } from "matter";
 import { RoboticsSceneInterface } from "../../scenes/RoboticsSceneInterface";
-import { RobotInterface } from "../RobotInterface";
 import { rotateXYOffsetToCenter } from "../../scenes/SceneFunctions";
+import { RobotInterface } from "../RobotInterface";
 /**
  * creates invisable box that checks if it overlaps with sensor objects
  * output is set to 1 if it does not overlap with sensor object and 0 otherwise
@@ -11,6 +11,7 @@ export class InfraredSensor extends Phaser.Physics.Matter.Sprite {
   robot: RobotInterface;
   refscene: RoboticsSceneInterface;
   output: number;
+  analogOutput: number;
   offset: { x: number; y: number };
   lightoffset: { x: number; y: number } | undefined = undefined;
   /**
@@ -40,6 +41,7 @@ export class InfraredSensor extends Phaser.Physics.Matter.Sprite {
       },
     );
     this.output = 0;
+    this.analogOutput = 255;
     this.robot = robot;
     this.offset = offset;
     this.lightoffset = lightoffset;
@@ -69,13 +71,18 @@ export class InfraredSensor extends Phaser.Physics.Matter.Sprite {
       );
     }
 
-    //checks for overlap in scene and updates LEDs and output
-    if (
-      this.scene.matter.overlap(
-        this.body as BodyType,
-        this.refscene.allDrawnObjectsBody,
-      )
-    ) {
+    //detected if on a drawn object OR over a dark area of the background image
+    const onDrawn = this.scene.matter.overlap(
+      this.body as BodyType,
+      this.refscene.allDrawnObjectsBody,
+    );
+    const onDarkBackground =
+      this.refscene.isBackgroundDark?.(this.x, this.y) ?? false;
+    //gray value of the surface for read_analog
+    this.analogOutput = onDrawn
+      ? 0
+      : this.refscene.getBackgroundBrightness?.(this.x, this.y) ?? 255;
+    if (onDrawn || onDarkBackground) {
       if (this.light != undefined) {
         this.light.visible = false;
       }

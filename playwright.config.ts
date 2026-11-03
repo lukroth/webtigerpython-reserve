@@ -10,15 +10,20 @@ import { defineConfig, devices } from "@playwright/test";
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  timeout: 600000,
+  // Default per-test timeout - deliberately short so a genuinely hung test
+  // (e.g. an iframe that never loads) fails fast instead of silently
+  // burning 10 minutes per retry. Tests that legitimately need longer are
+  // tagged "@slow" and call test.setTimeout() themselves for an explicit,
+  // documented exception rather than a change here affecting everything.
+  timeout: 60000,
   testDir: "./tests/e2e",
+  testMatch: "**.spec.ts",
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: 2,
-  /* Opt out of parallel tests on CI. */
   workers: 4,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: "list",
@@ -53,6 +58,10 @@ export default defineConfig({
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },
     },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+    },
   ],
 
   /* Run your local dev server before starting the tests */
@@ -60,7 +69,6 @@ export default defineConfig({
     command: process.env.CI ? "npm run buildpreview" : "npm run dev",
     url: process.env.CI ? "http://localhost:4173" : "http://localhost:8000",
     reuseExistingServer: !process.env.CI,
-    ignoreHTTPSErrors: true,
     timeout: 180000,
   },
 });

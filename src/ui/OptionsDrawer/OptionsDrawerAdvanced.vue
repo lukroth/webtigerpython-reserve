@@ -32,7 +32,7 @@
         </div>
         <v-list-item
           @click.stop="
-            exportCodeConfigLink(false, WebEduPyLink()).then((link) => {
+            createFileSystemShareLink(WebEduPyLink()).then((link) => {
               window.location.replace(link);
             })
           "
@@ -46,7 +46,7 @@
         </v-list-item>
         <v-list-item
           @click.stop="
-            exportCodeConfigLink(false, webTigerPythonLink()).then((link) => {
+            createFileSystemShareLink(webTigerPythonLink()).then((link) => {
               window.location.replace(link);
             })
           "
@@ -60,11 +60,12 @@
             <v-icon icon="customicons icon-tigerjython"> </v-icon>
           </template>
         </v-list-item>
-        <v-list-item @click.stop="addFile" prepend-icon="mdi-file-plus">
+        <v-list-item
+          @click.stop="openFilesDrawer"
+          prepend-icon="mdi-file-plus"
+          data-testid="addFile"
+        >
           {{ $t("options-bar.add-file") }}
-        </v-list-item>
-        <v-list-item @click.stop="clearFiles" prepend-icon="mdi-file-minus">
-          {{ $t("options-bar.clear-files") }}
         </v-list-item>
       </v-list>
     </v-expansion-panel-text>
@@ -73,11 +74,8 @@
 
 <script lang="ts">
 import { appStateStore } from "@/appStateStore";
-import {
-  exportCodeConfigLink,
-  WebEduPyLink,
-  webTigerPythonLink,
-} from "@/utils";
+import { createFileSystemShareLink } from "@/fileSystemLinkSharing";
+import { WebEduPyLink, webTigerPythonLink } from "@/utils";
 import { storeToRefs } from "pinia";
 import { defineComponent } from "vue";
 import VueMarkdown from "vue-markdown-render";
@@ -85,16 +83,31 @@ import { codeStore } from "../Editor/codeStore";
 
 export default defineComponent({
   setup() {
-    const { vanillaPython, voiceMode, voiceRate } =
-      storeToRefs(appStateStore());
+    const {
+      vanillaPython,
+      voiceMode,
+      voiceRate,
+      filesystemSize,
+      optionsDrawer,
+    } = storeToRefs(appStateStore());
+
+    /**
+     * Opens the file system drawer instead of directly launching a native
+     * file picker - actually adding a file happens from there.
+     */
+    function openFilesDrawer() {
+      filesystemSize.value =
+        filesystemSize.value > 0 ? filesystemSize.value : 20;
+      optionsDrawer.value = false;
+    }
+
     return {
-      addFile: codeStore().addFile,
-      clearFiles: codeStore().clearFiles,
+      openFilesDrawer,
       vanillaPython,
       voiceMode,
       voiceRate,
       window,
-      exportCodeConfigLink,
+      createFileSystemShareLink,
       WebEduPyLink,
       webTigerPythonLink,
     };

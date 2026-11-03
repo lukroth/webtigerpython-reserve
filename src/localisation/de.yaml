@@ -1,6 +1,7 @@
 # Translations for WebTP's GUI
 top-bar:
   start-button-hover: Ausführen
+  no-python-file: Keine Python-Datei zum Ausführen verfügbar
   stop-button-hover: Stoppen
   export-button-hover: Code exportieren
   connect-button-usb-hover: Gerät per USB verbinden
@@ -15,6 +16,9 @@ top-bar:
   report-bug: Melde einen Bug
   database-remove-hover: "Datenbanken entfernen"
   database-remove-dialog: "Bist du sicher, dass du den Datenbankinhalt entfernen möchtest? Diese Aktion kann nicht rückgängig gemacht werden."
+  beta-warning: Interne Beta-Version. Nicht für den Unterricht geeignet
+  experimental-warning: Interne experimentelle Version. Nicht für den Unterricht geeignet
+  tagline: TigerJython für das Web
 
 options-bar:
   device: Gerät
@@ -38,7 +42,6 @@ options-bar:
     mobile-no-canvas: Mobile ohne Zeichenfläche
   info-page: Informationen
   add-file: Datei hinzufügen
-  clear-files: Zusätzliche Dateien löschen
   clear-files-confirm: "Bist Du sicher, dass Du zusätzliche Dateien entfernen möchtest? Diese Aktion kann nicht rückgängig gemacht werden."
   voice-assistant: Sprachassistent
   voice-velocity: Redegeschwindigkeit
@@ -53,10 +56,12 @@ options-bar:
     Ihre Programmiererfahrung zu optimieren und Forschungszwecke zu unterstützen. Wir versichern Ihnen, dass Ihre
     Daten anonymisiert, sicher aufbewahrt und nicht an Dritte weitergegeben werden. Sie können Ihre Einwilligung
     jederzeit in den Einstellungen widerrufen.
-wtp-tooltip: |
-  WebEduPy und WebTigerPython sind zwei IDEs für Python-Programmierung. Während WebEduPy reguläres Python verwendet, verwendet WebTigerPython einen Python-Dialekt mit zwei Hauptunterschieden zum Standard-Python
-  - Es unterstützt die repeat-Schleife
-  - Eingaben werden automatisch in den passenden Typ umgewandelt.
+  wtp-tooltip: |
+    WebEduPy und WebTigerPython sind zwei IDEs für Python-Programmierung. Während WebEduPy reguläres Python verwendet, verwendet WebTigerPython einen Python-Dialekt mit zwei Hauptunterschieden zum Standard-Python
+    - Es unterstützt die repeat-Schleife
+    - Eingaben werden automatisch in den passenden Typ umgewandelt.
+  debugger-beta: Debugger (Beta)
+  full-traceback: Vollständiger Traceback
 
 info-page:
   title: Informationen über WebTigerPython
@@ -79,11 +84,19 @@ info-page:
   contact:
     title: Kontakt
     text: "Rückmeldungen und Wünsche bitte an folgende E-Mail-Adresse senden: contact (at) tigerpython.ch "
-  credits:
-    title: Credits
+  libraries:
+    title: Bibliotheken
+    view-licenses: Drittanbieter-Lizenzen anzeigen
+    licenses-dialog-title: Lizenzen von Drittanbietern
+    filter: Filtern
+    loading: Wird geladen…
+    no-license-file: Keine Lizenzdatei im Paket gefunden.
+  contributors:
+    title: Mitwirkende
   copyright:
     title: Copyright
-    text: Die Applikation wird aktiv vom ABZ der ETH Zürich entwickelt. Die Benutzung der Applikation ist kostenlos. Der Quellcode ist [hier](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) offen einsehbar und wird unter der Mozilla Public License v2 veröffentlicht.
+    text: Die Applikation wird aktiv vom ABZ der ETH Zürich entwickelt. Die Benutzung der Applikation ist kostenlos. Der Quellcode ist [hier](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core) offen einsehbar und wird unter der Mozilla Public License v2 veröffentlicht.
+  minor-contributions: Weitere Beiträge
 
 canvas:
   canvas: Zeichenfläche
@@ -98,10 +111,23 @@ tutorial:
   404: Seite nicht gefunden
 
 UI-error:
+  file-name-empty: "Der Dateiname darf nicht leer sein."
+  file-name-invalid-chars: "Ein Dateiname darf / \\ : * ? \" < > {'|'} nicht enthalten."
+  file-name-reserved: "Das ist kein gültiger Dateiname."
+  file-name-too-long: "Der Dateiname ist zu lang (max. 255 Zeichen)."
+  folder-name-empty: "Der Ordnername darf nicht leer sein."
+  folder-name-invalid-chars: "Ein Ordnername darf / \\ : * ? \" < > {'|'} nicht enthalten."
+  folder-name-reserved: "Das ist kein gültiger Ordnername."
+  folder-name-too-long: "Der Ordnername ist zu lang (max. 255 Zeichen)."
   file-type-error: Nur Python Dateien sind erlaubt
   file-upload-failed: Dateiupload fehlgeschlagen
 
 UI-dialog:
+  editor-placeholder-text: "Hier kommt dein Text hin ..."
+  editor-placeholder-csv: "Hier kommt dein CSV-Inhalt hin ..."
+  editor-placeholder-markdown: "Hier kommt dein Markdown-Inhalt hin ..."
+  editor-placeholder: "Hier kommt dein Code hin ..."
+  enter-folder-name: "Gib den Ordnernamen ein."
   bug-report-title: Meldung eines Bugs
   bug-report-description: Beschreiben Sie, was Sie tun wollten, dann beschreiben Sie, was Sie das erwartete Verhalten und was tatsächlich passiert ist. Wenn Sie über den Fehler auf dem Laufenden gehalten werden möchten, geben Sie bitte Ihre E-Mail-Adresse an. Der Code und das Konsolenprotokoll werden an den Bericht angehängt.
   bug-report-title-tag: Titel
@@ -160,6 +186,7 @@ console:
   read-output: Vorlesen
   stop-read: Audio stoppen
   logo-support: Unterstützt von
+  parameters: "Parameter:"
 
 microbit:
   not-loaded: MicroPython nicht geladen
@@ -208,3 +235,124 @@ cursoractivity:
   greater-than: größer als
   exclamation: Ausrufezeichen
   tilde: Tilde
+
+file-tree:
+  delete-all-files: Alle Dateien löschen
+  remove-repository: Repository entfernen
+  delete-folder: Ordner löschen
+  set-run-file: Als Startdatei festlegen
+  unset-run-file: Startdatei aufheben
+  rename: Umbenennen
+  duplicate: Duplizieren
+  delete: Löschen
+  run-this-file: Diese Python-Datei ausführen
+  add-file-or-directory: Datei oder Ordner hinzufügen
+  add-folder: Ordner hinzufügen
+  add-file: Datei hinzufügen
+  upload-files: Dateien hochladen
+  provider-sync-folder: Ordner synchronisieren
+  provider-upload-files: Dateien hochladen
+  provider-confirm-clone: Klonen bestätigen
+  provider-cancel: Abbrechen
+  processing: Wird verarbeitet...
+
+file-viewer:
+  search-in-table: In Tabelle suchen...
+  csv-no-data: Keine CSV-Daten
+  csv-empty: Die Datei scheint leer zu sein
+  csv-parsing: CSV-Daten werden gelesen...
+  csv-rows: "{n} Zeilen"
+  csv-columns: "{n} Spalten"
+  db-collapse-sidebar: Seitenleiste einklappen
+  db-expand-sidebar: Seitenleiste ausklappen
+  db-primary-key: (Primärschlüssel)
+  db-select-table: Tabelle auswählen
+  db-select-table-hint: Wähle eine Tabelle aus der Liste, um ihren Inhalt zu sehen
+  db-empty: Leere Datenbank
+  db-empty-hint: Diese Datenbank enthält keine Tabellen
+  db-loading: Datenbank wird geladen...
+  db-error: Fehler beim Laden der Datenbank
+  db-retry: Erneut versuchen
+  font-loading: Schrift wird geladen...
+  font-preview-text: Vorschautext
+  pdf-document: PDF-Dokument
+  pdf-pages: "{n} Seiten"
+  pdf-open-new-tab: In neuem Tab öffnen
+  pdf-loading: PDF wird geladen...
+  pdf-failed: "PDF konnte nicht geladen werden:"
+  pdf-try-new-tab: Versuche es in einem neuen Tab zu öffnen
+  pdf-viewer: PDF-Viewer
+  archive-files: "{n} Datei(en)"
+  archive-zip-only: Das Entpacken wird zurzeit nur für ZIP-Dateien unterstützt.
+  archive-extracted: "{n} Datei(en) erfolgreich entpackt!"
+  archive-extract: Archiv entpacken
+  archive-download: Herunterladen
+  unrecognized-file: Unbekannter Dateityp - schreibgeschützt
+  empty-file: Diese Datei ist leer oder kann nicht angezeigt werden.
+  audio-unsupported: Dein Browser unterstützt das Audio-Element nicht.
+  audio-loading: Audio wird geladen...
+  audio-failed: "Audio konnte nicht geladen werden:"
+  video-loading: Video wird geladen...
+  exit-fullscreen: Vollbild verlassen
+  md-no-content: Kein Markdown-Inhalt
+  md-empty: Die Datei scheint leer zu sein oder enthält kein Markdown.
+  md-rendering: Markdown wird dargestellt...
+
+git-window:
+  info-title: Git-Repository-Informationen
+  repository: Repository
+  no-repo-hint: Klone ein Repository, um Details zu sehen
+  remote-url: Remote-URL
+  token: GitHub-Token (PAT)
+  last-synced: Zuletzt synchronisiert (geklont oder committet & gepusht)
+  last-commit-message: Letzte Commit-Nachricht
+  changes-since-commit: Änderungen seit dem letzten Commit
+  new-files: Neue Dateien
+  modified-files: Geänderte Dateien
+  deleted-files: Gelöschte Dateien
+  total-changes: Änderungen insgesamt
+  close: Schliessen
+  edit-token: Token bearbeiten
+  delete-token: Token löschen
+  save: Speichern
+  cancel: Abbrechen
+  confirm-title: Committen & Pushen bestätigen
+  confirm-intro: "Du bist dabei, die folgenden Änderungen zu committen und zu pushen:"
+  commit-message: Commit-Nachricht (optional)
+  total-changes-label: "Änderungen insgesamt:"
+  confirm-yes: Ja, committen & pushen
+  confirm-no: Nein, abbrechen
+  new-files-count: "Neue Dateien ({n})"
+  modified-files-count: "Geänderte Dateien ({n})"
+  deleted-files-count: "Gelöschte Dateien ({n})"
+
+onedrive:
+  import-title: Aus OneDrive importieren
+  export-title: Nach OneDrive exportieren
+  info-title: OneDrive-Informationen
+  sign-in-prompt: Bitte melde dich mit Microsoft an, um auf OneDrive zuzugreifen
+  sign-in: Anmelden
+  sign-in-again: Erneut anmelden
+  import-from-link: Aus OneDrive-Freigabelink importieren
+  import-from-link-hint: Füge einen OneDrive-Freigabelink zu einem mit deinem Konto geteilten Ordner ein.
+  import: Importieren
+  import-from-my: Aus meinem OneDrive importieren
+  import-from-my-hint: Durchsuche dein OneDrive-Konto und verbinde einen Ordner.
+  import-from-my-button: Aus meinem OneDrive importieren
+  folder-empty: Dieser Ordner ist leer
+  import-folder: "Ordner importieren:"
+  export-here: Hierher exportieren
+  parent-folder: Zum übergeordneten Ordner
+  import-entire-folder: Gesamten Ordner importieren
+  not-logged-in: Nicht angemeldet
+  sign-in-hint: Melde dich an, um auf deine OneDrive-Dateien zuzugreifen
+  login: Bei OneDrive anmelden
+  logged-in-as: Angemeldet als
+  connected-folder: Verbundener Ordner
+  logout: Abmelden
+  close: Schliessen
+
+oauth:
+  completing: Anmeldung wird abgeschlossen... Bitte warten.
+  success: Du wurdest erfolgreich angemeldet! Weiterleitung...
+  return: Zurück zu WebTigerPython

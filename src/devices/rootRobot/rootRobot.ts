@@ -20,6 +20,7 @@ export class rootRobot implements DeviceInterface {
   private messagePromiseResolver: ((value: Uint8Array) => void) | null = null;
   private currentExpectedResponse: Uint8Array | null = null;
   public connectIcon = "bluetooth";
+  public reportsReadiness = true;
   public battery: any = null;
   // @ts-ignore
   public constructor() {}

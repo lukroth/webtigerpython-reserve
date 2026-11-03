@@ -2,29 +2,46 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/tigerjython-icon.svg" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, user-scalable=no"
     />
+
     <title>WebTigerPython</title>
+    <link rel="icon" href="/tjfavicon.ico" />
+
+    <!-- Settings for PWA -->
     <meta
       name="description"
       content="WebTigerPython is a web based Python IDE"
     />
-    <link rel="icon" href="/tjfavicon.ico" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-    <link rel="mask-icon" href="/mask-icon.svg" color="#FFFFFF" />
-    <meta name="theme-color" content="#ffffff" />
+
+    <link rel="icon" type="image/svg+xml" href="/pwa/tigerjython-icon.svg" />
+    <link
+      rel="apple-touch-icon"
+      href="/pwa/tigerjython-icon-180.png"
+      sizes="180x180"
+    />
+    <link rel="mask-icon" href="/pwa/mask-icon.svg" color="#ff5200" />
+    <meta name="theme-color" content="#ff5200" />
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/Icons/css/customicons.css" />
+    <!-- worker-src is not optional here: it falls back to script-src when
+         unset, and the file system and Pyodide runners are started from blob:
+         URLs. Without it they are blocked outright and every file operation
+         fails with "getFileWorkerRemote() called before the file worker was
+         created". -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:;"
+    />
   </head>
+
   <body>
     <div id="app"></div>
-    <link rel="stylesheet" href="/Icons/css/customicons.css" />
+
     <script type="module" src="/src/main.ts"></script>
   </body>
-  <style>
-    .leader-line {
-      z-index: 900;
-    }
-  </style>
 </html>

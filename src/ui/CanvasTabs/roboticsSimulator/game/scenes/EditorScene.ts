@@ -1,5 +1,6 @@
 import { Body } from "matter";
-import Phaser, { Physics } from "phaser";
+import * as Phaser from "phaser";
+import { Physics } from "phaser";
 import PhaserRaycaster from "phaser-raycaster";
 import { EventBus } from "../EventBus";
 import { DrawnObject } from "../GameObjects/DrawnObject";
@@ -7,6 +8,7 @@ import { PhysicalObject } from "../GameObjects/PhysicalObject";
 import { CalliopeBot } from "../robots/calliopeBot";
 import { Mbrobot } from "../robots/mbrobot";
 import { MbrobotPlus } from "../robots/mbrobotPlus";
+import { MbrobotPlusV2 } from "../robots/mbrobotPlusV2";
 import { RobotInterface } from "../robots/RobotInterface";
 import { RoboticsSceneInterface } from "./RoboticsSceneInterface";
 import {
@@ -51,6 +53,30 @@ export class EditorScene
   robot!: RobotInterface;
   toolState: string = "hand";
   RobotType: string = "mb";
+
+  /**
+   * whether the robot currently leaves a visible trace
+   */
+  traceEnabled: boolean = false;
+  traceGraphics!: Phaser.GameObjects.Graphics;
+  lastTracePos: { x: number; y: number } | null = null;
+
+  /**
+   * whether the rotation center marker is currently drawn
+   */
+  rotCenterEnabled: boolean = false;
+  rotCenterGraphics!: Phaser.GameObjects.Graphics;
+
+  /**
+   * background image set via RobotContext.useBackground
+   */
+  backgroundImage?: Phaser.GameObjects.Image;
+  private bgPixels?: Uint8ClampedArray;
+  private bgTexW = 0;
+  private bgTexH = 0;
+
+  obstacleFieldImage?: Phaser.GameObjects.Image;
+
   /**
    * Box that marks the start position of robot
    */
@@ -236,6 +262,13 @@ export class EditorScene
         this.startBox.y,
         this.startBox.rotation,
       );
+    } else if (this.RobotType === "mbplusV2") {
+      this.robot = new MbrobotPlusV2(
+        this,
+        this.startBox.x,
+        this.startBox.y,
+        this.startBox.rotation,
+      );
     } else if (this.RobotType === "mbplusV3") {
       this.robot = new MbrobotPlusV3(
         this,
@@ -263,6 +296,22 @@ export class EditorScene
     this.robot.setInteractive();
     this.input.setDraggable(this.robot);
     this.robot.depth = 10;
+    this.traceEnabled = false;
+    this.rotCenterEnabled = false;
+    //old image is destroyed by restart()
+    this.backgroundImage = undefined;
+    this.bgPixels = undefined;
+    this.obstacleFieldImage = undefined;
+
+    //trace overlay
+    this.traceGraphics = this.add.graphics();
+    this.traceGraphics.depth = 1;
+    this.traceGraphics.lineStyle(3, 0x0000ff, 1);
+    this.lastTracePos = { x: this.robot.x, y: this.robot.y };
+
+    //rotation center marker
+    this.rotCenterGraphics = this.add.graphics();
+    this.rotCenterGraphics.depth = 11;
 
     //tools
 
@@ -1023,6 +1072,337 @@ export class EditorScene
   }
   update() {
     this.robot.update();
+    if (this.traceEnabled && this.lastTracePos) {
+      const dx = this.robot.x - this.lastTracePos.x;
+      const dy = this.robot.y - this.lastTracePos.y;
+      if (dx * dx + dy * dy > 1) {
+        this.traceGraphics.lineBetween(
+          this.lastTracePos.x,
+          this.lastTracePos.y,
+          this.robot.x,
+          this.robot.y,
+        );
+        this.lastTracePos = { x: this.robot.x, y: this.robot.y };
+      }
+    }
+    if (this.rotCenterEnabled) {
+      this.rotCenterGraphics.clear();
+      const body = this.robot.body as MatterJS.BodyType;
+      const vx = body.velocity.x;
+      const vy = body.velocity.y;
+      const omega = body.angularVelocity;
+      const speed = Math.hypot(vx, vy);
+      const speedEps = 1e-3;
+      const omegaEps = 5e-3;
+      if (speed > speedEps && Math.abs(omega) > omegaEps) {
+        const R = speed / omega;
+        const perpX = -vy / speed;
+        const perpY = vx / speed;
+        const cx = this.robot.x + R * perpX;
+        const cy = this.robot.y + R * perpY;
+        this.rotCenterGraphics.fillStyle(0xff0000, 1);
+        this.rotCenterGraphics.fillCircle(cx, cy, 5);
+        this.rotCenterGraphics.lineStyle(2, 0xff0000, 1);
+        this.rotCenterGraphics.lineBetween(cx - 10, cy, cx + 10, cy);
+        this.rotCenterGraphics.lineBetween(cx, cy - 10, cx, cy + 10);
+      }
+    }
+    this.robot.ultrasonicSensor?.drawBeamArea();
+  }
+
+  /**
+   * toggles whether the rotation center marker is drawn during arc motion
+   * @param value true to show the marker, false to hide it
+   */
+  enableRotCenter(value: boolean): void {
+    this.rotCenterEnabled = value;
+    if (!value) this.rotCenterGraphics.clear();
+  }
+
+  /**
+   * sets a background image for the playground
+   * @param sprite
+   */
+  useBackground(sprite: string): void {
+    const file = sprite.trim().split("/").pop() ?? sprite.trim();
+    const key = "bg_" + file;
+    const url = "/assets/jython_assets/sprites/" + file;
+    const place = () => {
+      if (!this.textures.exists(key)) return;
+      const useKey = this.makeWhiteTransparent(key, "bgwt_" + file);
+      this.backgroundImage?.destroy();
+      const w = this.levelStore.playgroundSize.width;
+      const h = this.levelStore.playgroundSize.height;
+      const img = this.add.image(w / 2, h / 2, useKey);
+      img.setDisplaySize(w, h);
+      img.depth = -1;
+      this.backgroundImage = img;
+      this.cacheBackgroundPixels(useKey);
+    };
+    if (this.textures.exists(key)) {
+      place();
+    } else {
+      this.load.image(key, url);
+      this.load.once(Phaser.Loader.Events.COMPLETE, place);
+      this.load.start();
+    }
+  }
+
+  /**
+   * renders the background texture to an offscreen canvas once and caches its
+   * RGBA pixels, so the IR sensors can sample it cheaply every frame.
+   */
+  private cacheBackgroundPixels(key: string): void {
+    const p = this.readTexturePixels(key);
+    if (p) {
+      this.bgPixels = p.data;
+      this.bgTexW = p.w;
+      this.bgTexH = p.h;
+    } else {
+      this.bgPixels = undefined;
+    }
+  }
+
+  private readTexturePixels(
+    key: string,
+  ): { data: Uint8ClampedArray; w: number; h: number } | null {
+    try {
+      const src = this.textures.get(key).getSourceImage() as
+        | HTMLImageElement
+        | HTMLCanvasElement;
+      const canvas = document.createElement("canvas");
+      canvas.width = src.width;
+      canvas.height = src.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(src as CanvasImageSource, 0, 0);
+      return {
+        data: ctx.getImageData(0, 0, src.width, src.height).data,
+        w: src.width,
+        h: src.height,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Returns a texture key whose image has near-white pixels made transparent,
+   * so sprites with a white background match those that are already transparent
+   * (the gray playground shows through). Creates the processed canvas texture
+   * under dstKey once, then reuses it. Falls back to srcKey on failure.
+   */
+  private makeWhiteTransparent(srcKey: string, dstKey: string): string {
+    if (this.textures.exists(dstKey)) return dstKey;
+    try {
+      const src = this.textures.get(srcKey).getSourceImage() as
+        | HTMLImageElement
+        | HTMLCanvasElement;
+      const canvas = document.createElement("canvas");
+      canvas.width = src.width;
+      canvas.height = src.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return srcKey;
+      ctx.drawImage(src as CanvasImageSource, 0, 0);
+      const imgData = ctx.getImageData(0, 0, src.width, src.height);
+      const d = imgData.data;
+      const t = 240; //R,G,B all >= t -> treat as white -> make transparent
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] >= t && d[i + 1] >= t && d[i + 2] >= t) d[i + 3] = 0;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      this.textures.addCanvas(dstKey, canvas);
+      return dstKey;
+    } catch {
+      return srcKey;
+    }
+  }
+
+  private pixelBrightness(
+    data: Uint8ClampedArray,
+    texW: number,
+    texH: number,
+    x: number,
+    y: number,
+  ): number {
+    const w = this.levelStore.playgroundSize.width;
+    const h = this.levelStore.playgroundSize.height;
+    if (x < 0 || y < 0 || x >= w || y >= h) return 255;
+    const tx = Math.min(texW - 1, Math.floor((x / w) * texW));
+    const ty = Math.min(texH - 1, Math.floor((y / h) * texH));
+    const idx = (ty * texW + tx) * 4;
+    if (data[idx + 3] < 10) return 255; //transparent -> bright
+    //standard luminance formula, so colors map to their perceived gray value
+    return Math.round(
+      0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2],
+    );
+  }
+
+  private isPixelDark(
+    data: Uint8ClampedArray,
+    texW: number,
+    texH: number,
+    x: number,
+    y: number,
+  ): boolean {
+    return this.pixelBrightness(data, texW, texH, x, y) < 80;
+  }
+
+  isBackgroundDark(x: number, y: number): boolean {
+    return this.getBackgroundBrightness(x, y) < 80;
+  }
+
+  getBackgroundBrightness(x: number, y: number): number {
+    if (!this.bgPixels) return 255;
+    return this.pixelBrightness(this.bgPixels, this.bgTexW, this.bgTexH, x, y);
+  }
+
+  /**
+   * places a sprite from the jython_assets/sprites folder as a solid obstacle.
+   * @param sprite sprite name/path, e.g. "sprites/redtarget.gif"
+   * @param x x coordinate in the 501x501 grid
+   * @param y y coordinate in the 501x501 grid
+   */
+  useObstacle(sprite: string, x: number, y: number): void {
+    const file = sprite.trim().split("/").pop() ?? sprite.trim();
+    const key = "obs_" + file;
+    const url = "/assets/jython_assets/sprites/" + file;
+    const w = this.levelStore.playgroundSize.width;
+    const h = this.levelStore.playgroundSize.height;
+    const wx = (x * w) / 501;
+    const wy = (y * h) / 501;
+    const place = () => {
+      if (!this.textures.exists(key)) return;
+      const useKey = this.makeWhiteTransparent(key, "obswt_" + file);
+      const obs = this.matter.add.sprite(wx, wy, useKey, undefined, {
+        isStatic: true,
+      }) as Phaser.Physics.Matter.Sprite;
+      obs.depth = 2;
+      if (this.globalMask) obs.setMask(this.globalMask);
+      this.allPhysicsObjectsBody.push(obs.body as MatterJS.BodyType);
+      this.allPhysicalObjectsSprite.push(obs);
+    };
+    if (this.textures.exists(key)) {
+      place();
+    } else {
+      this.load.image(key, url);
+      this.load.once(Phaser.Loader.Events.COMPLETE, place);
+      this.load.start();
+    }
+  }
+
+  useObstacleField(sprite: string): void {
+    const file = sprite.trim().split("/").pop() ?? sprite.trim();
+    const key = "obsfield_" + file;
+    const url = "/assets/jython_assets/sprites/" + file;
+    const place = () => {
+      if (!this.textures.exists(key)) return;
+      const useKey = this.makeWhiteTransparent(key, "obsfieldwt_" + file);
+      this.obstacleFieldImage?.destroy();
+      const w = this.levelStore.playgroundSize.width;
+      const h = this.levelStore.playgroundSize.height;
+      const img = this.add.image(w / 2, h / 2, useKey);
+      img.setDisplaySize(w, h);
+      img.depth = 0;
+      this.obstacleFieldImage = img;
+      const p = this.readTexturePixels(useKey);
+      if (p) this.buildObstacleCollision(p.data, p.w, p.h);
+    };
+    if (this.textures.exists(key)) {
+      place();
+    } else {
+      this.load.image(key, url);
+      this.load.once(Phaser.Loader.Events.COMPLETE, place);
+      this.load.start();
+    }
+  }
+
+  /**
+   * places a target sprite whose shape is the given mesh polygon.
+   * The robot drives over it, but the ultrasonic sensor
+   * detects it like any other object.
+   * @param sprite sprite name/path, e.g. "sprites/redtarget.gif"
+   * @param mesh polygon corner points [[x,y],...] relative to the center
+   * @param x x coordinate in the 501x501 grid
+   * @param y y coordinate in the 501x501 grid
+   */
+  useTarget(sprite: string, mesh: number[][], x: number, y: number): void {
+    if (!Array.isArray(mesh) || mesh.length < 3) return; //needs a polygon
+    const file = sprite.trim().split("/").pop() ?? sprite.trim();
+    const key = "target_" + file;
+    const url = "/assets/jython_assets/sprites/" + file;
+    const w = this.levelStore.playgroundSize.width;
+    const h = this.levelStore.playgroundSize.height;
+    const wx = (x * w) / 501;
+    const wy = (y * h) / 501;
+    const verts = mesh.map((p) => ({ x: p[0], y: p[1] }));
+    const place = () => {
+      if (!this.textures.exists(key)) return;
+      const useKey = this.makeWhiteTransparent(key, "targetwt_" + file);
+      const target = this.matter.add.sprite(wx, wy, useKey, undefined, {
+        shape: { type: "fromVerts", verts },
+        isStatic: true,
+        isSensor: true,
+      }) as Phaser.Physics.Matter.Sprite;
+      target.depth = 2;
+      if (this.globalMask) target.setMask(this.globalMask);
+      this.allPhysicsObjectsBody.push(target.body as MatterJS.BodyType);
+      this.allPhysicalObjectsSprite.push(target);
+    };
+    if (this.textures.exists(key)) {
+      place();
+    } else {
+      this.load.image(key, url);
+      this.load.once(Phaser.Loader.Events.COMPLETE, place);
+      this.load.start();
+    }
+  }
+
+  private buildObstacleCollision(
+    data: Uint8ClampedArray,
+    texW: number,
+    texH: number,
+  ): void {
+    const w = this.levelStore.playgroundSize.width;
+    const h = this.levelStore.playgroundSize.height;
+    const GRID = 40;
+    const cellW = w / GRID;
+    const cellH = h / GRID;
+    for (let row = 0; row < GRID; row++) {
+      const cy = row * cellH + cellH / 2;
+      let runStart = -1;
+      for (let col = 0; col <= GRID; col++) {
+        const dark =
+          col < GRID &&
+          this.isPixelDark(data, texW, texH, col * cellW + cellW / 2, cy);
+        if (dark) {
+          if (runStart === -1) runStart = col;
+        } else if (runStart !== -1) {
+          const x0 = runStart * cellW;
+          const x1 = col * cellW;
+          const body = this.matter.add.rectangle(
+            (x0 + x1) / 2,
+            cy,
+            x1 - x0,
+            cellH,
+            { isStatic: true },
+          );
+          this.allPhysicsObjectsBody.push(body as MatterJS.BodyType);
+          runStart = -1;
+        }
+      }
+    }
+  }
+
+  /**
+   * toggles whether the robot leaves a visible trail behind it
+   * @param value true to start tracing, false to stop
+   */
+  enableTrace(value: boolean): void {
+    this.traceEnabled = value;
+    if (value) {
+      this.lastTracePos = { x: this.robot.x, y: this.robot.y };
+    }
   }
 
   reload() {
@@ -1043,9 +1423,8 @@ export class EditorScene
   }
 
   handleZoom(zoomIn: boolean, multiply: number = 1) {
-    this.updateBounds();
-
     const camera = this.cameras.main;
+    this.updateBounds();
 
     if (!zoomIn) {
       camera.zoom = Math.max(
@@ -1058,6 +1437,7 @@ export class EditorScene
         this.maxZoom,
       );
     }
+    this.updateBounds();
   }
 
   capPoints([x, y]: [number, number]): [number, number] {
@@ -1094,10 +1474,10 @@ export class EditorScene
     const playgroundHeight = this.levelStore.playgroundSize.height;
 
     this.cameras.main.setBounds(
-      -width / 4,
-      -height / 4,
-      width / 2 + playgroundWidth,
-      height / 2 + playgroundHeight,
+      -width / 2,
+      -height / 2,
+      width + playgroundWidth,
+      height + playgroundHeight,
     );
 
     this.minZoom =

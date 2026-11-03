@@ -1,5 +1,5 @@
-import { RobotInterface } from "../robots/RobotInterface";
 import PhaserRaycaster from "phaser-raycaster";
+import { RobotInterface } from "../robots/RobotInterface";
 
 /**
  * Interface for scenens for robotic simulator
@@ -80,4 +80,55 @@ export interface RoboticsSceneInterface extends Phaser.Scene {
   handleZoom?(zoomIn: boolean, multiply: number): void;
 
   resetZoom?(): void;
+
+  /**
+   * enables/disables the trace drawn behind the robot as it moves
+   */
+  enableTrace?(value: boolean): void;
+
+  /**
+   * enables/disables the marker
+   */
+  enableRotCenter?(value: boolean): void;
+
+  /**
+   * sets a background image for the playground
+   * @param sprite sprite name/path from the pygame_assets/sprites folder
+   */
+  useBackground?(sprite: string): void;
+
+  /**
+   * returns true if the background image is dark at the given world position
+   * (used by the IR sensors for line following on a background image)
+   */
+  isBackgroundDark?(x: number, y: number): boolean;
+
+  getBackgroundBrightness?(x: number, y: number): number;
+
+  /**
+   * places a sprite from the pygame_assets/sprites folder as a solid obstacle
+   * @param sprite sprite name/path
+   * @param x x coordinate in the 501x501 grid
+   * @param y y coordinate in the 501x501 grid
+   */
+  useObstacle?(sprite: string, x: number, y: number): void;
+
+  /**
+   * shows a sprite stretched over the whole playground and turns its dark areas
+   * into solid obstacles
+   * @param sprite sprite name/path
+   */
+  useObstacleField?(sprite: string): void;
+
+  /**
+   * places a target sprite whose shape is the given mesh polygon
+   * the robot drives over it
+   * @param sprite sprite name/path
+   * @param mesh polygon corner points [[x,y],...] relative to center
+   * @param x x coordinate in the 501x501 grid
+   * @param y y coordinate in the 501x501 grid
+   */
+  useTarget?(sprite: string, mesh: number[][], x: number, y: number): void;
+
+  lastTracePos?: { x: number; y: number } | null;
 }

@@ -1,5 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { WTPPage } from "./fixtures";
+
+// toHaveScreenshot()'s own `timeout` only bounds capturing a *stable* image -
+// once it has one it compares a single time and fails, it never re-compares
+// (measured: a mismatch against a stable canvas fails in ~500ms, not at the
+// 30s timeout). That makes it race the example's own progress in two ways:
+// "pygame ready" is printed before main() even starts, and the examples then
+// lazily fetch their sprite data over the network (see the lazy loadAssets
+// call in pyodideworker.ts), so on a cold cache the canvas is still blank when
+// the comparison happens; likewise a keyboard press needs the Python event
+// loop to pick it up and redraw before the next frame exists. Wrapping in
+// toPass() retries the comparison itself until the frame is actually drawn.
+async function expectCanvasFrame(
+  canvas: Locator,
+  name: string,
+  options: { maxDiffPixelRatio?: number } = {},
+) {
+  await expect(async () => {
+    await expect(canvas).toHaveScreenshot(name, options);
+  }).toPass({ timeout: 30000 });
+}
 
 test.describe("Application", () => {
   let WTPpage: WTPPage;
@@ -125,17 +145,15 @@ pixelarray.main()
     await WTPpage.runCode();
     await WTPpage.checkOutputContains(`pygame ready`); //now it is ready to receive events
     let canvas = WTPpage.canvas;
-    await expect(canvas).toHaveScreenshot("pixelarray0.png", {
-      timeout: 30000,
-    });
+    await expectCanvasFrame(canvas, "pixelarray0.png");
     await page.keyboard.press("n");
-    await expect(canvas).toHaveScreenshot("pixelarray1.png");
+    await expectCanvasFrame(canvas, "pixelarray1.png");
     await page.keyboard.press("n");
-    await expect(canvas).toHaveScreenshot("pixelarray2.png");
+    await expectCanvasFrame(canvas, "pixelarray2.png");
     await page.keyboard.press("n");
-    await expect(canvas).toHaveScreenshot("pixelarray3.png");
+    await expectCanvasFrame(canvas, "pixelarray3.png");
     await page.keyboard.press("n");
-    await expect(canvas).toHaveScreenshot("pixelarray4.png");
+    await expectCanvasFrame(canvas, "pixelarray4.png");
   });
 
   test("pygame examples aliens", async ({ page }) => {
@@ -149,10 +167,7 @@ aliens.main()
     await WTPpage.runCode();
     await WTPpage.checkOutputContains(`pygame ready`, { timeout: 30000 });
     let canvas = WTPpage.canvas;
-    await expect(canvas).toHaveScreenshot("aliens.png", {
-      timeout: 30000,
-      maxDiffPixelRatio: 0.05,
-    });
+    await expectCanvasFrame(canvas, "aliens.png", { maxDiffPixelRatio: 0.05 });
   });
 
   test("pygame test quit event", async ({ page }) => {

@@ -1,6 +1,7 @@
 # Translations for WebTP's GUI
 top-bar:
   start-button-hover: Запустить
+  no-python-file: Нет доступного файла Python для запуска
   stop-button-hover: Остановить
   export-button-hover: Экспорт кода
   connect-button-usb-hover: Подключить устройство по USB
@@ -36,7 +37,6 @@ options-bar:
     mobile-no-canvas: Мобильное без холста
   info-page: Информация
   add-file: Добавить дополнительный файл
-  clear-files: Удалить дополнительные файлы
   clear-files-confirm: "Вы уверены, что хотите удалить дополнительные файлы? Это действие нельзя отменить."
   voice-assistant: Голосовой Ассистент
   voice-velocity: Скорость Речи
@@ -77,12 +77,19 @@ info-page:
   contact:
     title: Контакты
     text: "Вы можете отправить отзывы и запросы на следующий адрес электронной почты: contact (at) tigerpython.ch "
-  credits:
-    title: Используемые технологии
+  libraries:
+    title: Библиотеки
+    view-licenses: Просмотреть лицензии третьих сторон
+    licenses-dialog-title: Лицензии третьих сторон
+    filter: Фильтр
+    loading: Загрузка…
+    no-license-file: Файл лицензии не найден в пакете.
+  contributors:
+    title: Участники
   copyright:
     title: Copyright
     text: |
-      Приложение активно разрабатывается ABZ ETH Цюриха. Использование приложения бесплатно. Исходный код [доступен здесь](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) и публикуется под лицензией Mozilla Public License v2.
+      Приложение активно разрабатывается ABZ ETH Цюриха. Использование приложения бесплатно. Исходный код [доступен здесь](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core) и публикуется под лицензией Mozilla Public License v2.
 
 canvas:
   canvas: Холст
@@ -92,10 +99,23 @@ canvas:
     antialiasing: Antialiasing
 
 UI-error:
+  file-name-empty: "Имя файла не может быть пустым."
+  file-name-invalid-chars: "Имя файла не может содержать / \\ : * ? \" < > {'|'}"
+  file-name-reserved: "Это недопустимое имя файла."
+  file-name-too-long: "Имя файла слишком длинное (максимум 255 символов)."
+  folder-name-empty: "Имя папки не может быть пустым."
+  folder-name-invalid-chars: "Имя папки не может содержать / \\ : * ? \" < > {'|'}"
+  folder-name-reserved: "Это недопустимое имя папки."
+  folder-name-too-long: "Имя папки слишком длинное (максимум 255 символов)."
   file-type-error: Допускаются только файлы Python
   file-upload-failed: Ошибка загрузки файла
 
 UI-dialog:
+  editor-placeholder-text: "Здесь пишется текст ..."
+  editor-placeholder-csv: "Здесь пишется содержимое CSV ..."
+  editor-placeholder-markdown: "Здесь пишется содержимое Markdown ..."
+  editor-placeholder: "Здесь пишется код ..."
+  enter-folder-name: "Введите имя папки."
   bug-report-title: Сообщить об ошибке
   bug-report-description: Опишите, что вы пытались сделать, затем опишите желаемое поведение и то, что на самом деле произошло. Если вы хотите получить обратную связь по поводу ошибки, укажите свой адрес электронной почты. Код и содержимое консоли будут приложены к сообщению об ошибке.
   bug-report-title-tag: Заголовок

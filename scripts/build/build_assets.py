@@ -18,10 +18,10 @@ def write_assets_to_json(assets, path: Path):
 
 
 def main():
-    assets = get_assets(Path("./public/assets/pygame_assets"),
+    assets = get_assets(Path("./public/assets/jython_assets"),
                         files_to_ignore=["available_assets.json"])
     write_assets_to_json(assets, Path(
-        "./public/assets/pygame_assets/available_assets.json"))
+        "./public/assets/jython_assets/available_assets.json"))
 
 
 if __name__ == "__main__":

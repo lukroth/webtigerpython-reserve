@@ -32,10 +32,16 @@ export class Wheel extends Phaser.Physics.Matter.Sprite {
     robot: RobotInterface,
     isLeft: boolean,
   ) {
+    // frictionAir must stay 0. Matter multiplies velocity by (1 - frictionAir)
+    // before adding it to position, so any value here silently scales the
+    // robot's real speed down - 0.6 made it travel at 40% of the commanded
+    // velocity, which put every calibration constant out by 2.5x. The wheels
+    // are re-driven every frame from setWheelocity(), so they need no damping
+    // of their own.
     var wheelFrictionConfig: Phaser.Types.Physics.Matter.MatterBodyConfig = {
       label: "wheelPhysics",
       friction: 0,
-      frictionAir: 0.6,
+      frictionAir: 0,
       frictionStatic: 0,
       mass: 0,
     };

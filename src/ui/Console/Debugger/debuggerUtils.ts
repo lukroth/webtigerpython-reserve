@@ -199,7 +199,7 @@ export function createNodesAndEdges(stackVariables: any) {
         }
         if (multipleData.type === "function") {
           const isEmpty = multipleData.value.every(
-            (obj: any) => obj.value.value === "<class 'inspect._empty'>",
+            (obj: any) => obj.type === "parameter",
           );
           multipleData.rightSide = isEmpty ? " " : "Default Value";
           label = `Function: ${multipleData.key}`;

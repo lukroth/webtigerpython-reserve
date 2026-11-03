@@ -43,14 +43,11 @@ export class LedRed extends Phaser.Physics.Matter.Sprite {
   }
   /**
    * Turn LED on off
-   * @param x 1 for on 0 for off
+   * @param x 0 for off, any other value for on
+   * (like write_digital on real hardware, where nonzero means HIGH)
    */
   setLed(x: number) {
-    if (x == 0) {
-      this.visible = false;
-    } else if (x == 1) {
-      this.visible = true;
-    }
+    this.visible = x != 0;
   }
 
   /**

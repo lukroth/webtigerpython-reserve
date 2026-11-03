@@ -1,9 +1,10 @@
 import { appStateStore } from "@/appStateStore";
+import { findAndOpenFile } from "@/ui/FileSystem/utils/fileSystemUtils";
+import { postToParent } from "@/utils";
 import { Edge, Node } from "@vue-flow/core";
 import _ from "lodash"; // Import lodash for deep equality checking
-import { defineStore, storeToRefs } from "pinia";
-import { Ref, ref } from "vue";
-import { highlightLine } from "../../Editor/extensions/gutters";
+import { defineStore } from "pinia";
+import { computed, Ref, ref, WritableComputedRef } from "vue";
 import { createNodesAndEdges } from "./debuggerUtils";
 
 // Define the type for the variables used in the stack
@@ -18,6 +19,35 @@ type DebuggerVariable = {
 type StackVariables = Record<string, DebuggerVariable>;
 
 export const debuggerStore = defineStore("debuggerStore", () => {
+  const breakpointsRef: Ref<Record<string, number[]>> = ref({});
+  const breakpoints: WritableComputedRef<Record<string, number[]>> = computed({
+    get: () => breakpointsRef.value,
+    set: (val) => {
+      breakpointsRef.value = val;
+      sessionStorage.setItem(
+        "breakpoints",
+        JSON.stringify(breakpointsRef.value),
+      );
+    },
+  });
+  if (sessionStorage.getItem("breakpoints")) {
+    breakpointsRef.value = JSON.parse(
+      sessionStorage.getItem("breakpoints") || "",
+    ) as Record<string, number[]>;
+  }
+
+  const currentLinesRef: Ref<
+    Record<string, { lineno: number; depth: number }>
+  > = ref({});
+  const currentLines: WritableComputedRef<
+    Record<string, { lineno: number; depth: number }>
+  > = computed({
+    get: () => currentLinesRef.value,
+    set: (val) => {
+      currentLinesRef.value = val;
+    },
+  });
+
   const stackVariables = ref<
     {
       depth: number;
@@ -41,8 +71,6 @@ export const debuggerStore = defineStore("debuggerStore", () => {
   const nodes: Ref<Node[]> = ref([]);
   const edges: Ref<Edge[]> = ref([]);
 
-  const { execState } = storeToRefs(appStateStore());
-
   let continueExec = (val: unknown) => {};
 
   type currentMode = "off" | "line_by_line" | "breakpoint";
@@ -57,7 +85,9 @@ export const debuggerStore = defineStore("debuggerStore", () => {
     let continuePromise = new Promise((resolve, reject) => {
       continueExec = resolve; // Store the resolve function
     });
-    execState.value = "debug";
+
+    appStateStore().execState = "debug";
+    findAndOpenFile(data.filename);
 
     try {
       const changedVariableNames = new Set<string>();
@@ -111,7 +141,15 @@ export const debuggerStore = defineStore("debuggerStore", () => {
         });
       }
 
-      highlightLine(data.lineno);
+      currentLines.value[data.filename] = {
+        depth: data.depth,
+        lineno: data.lineno,
+      };
+      for (const element of Object.keys(currentLines.value)) {
+        if (data.depth < currentLines.value[element].depth) {
+          delete currentLines.value[element];
+        }
+      }
 
       if (existingDepthIndex !== -1) {
         const existingVariables =
@@ -208,12 +246,14 @@ export const debuggerStore = defineStore("debuggerStore", () => {
     } finally {
       if (data.type == "exception" || data.type == "call") {
         continueExec("exception");
+      } else {
+        postToParent("debug_action", "successful");
       }
       await continuePromise;
-      execState.value = "running";
+      appStateStore().execState = "running";
       const retObj = {
         mode: currentMode.value,
-        breakpoints: Array.from(appStateStore().breakpoints),
+        breakpoints: debuggerStore().breakpoints,
       };
       return retObj;
     }
@@ -408,7 +448,6 @@ export const debuggerStore = defineStore("debuggerStore", () => {
   }
 
   function debugStep(mode: currentMode) {
-    highlightLine(-1);
     currentMode.value = mode;
     continueExec("next");
   }
@@ -423,5 +462,7 @@ export const debuggerStore = defineStore("debuggerStore", () => {
     edges,
     nodes,
     resetDebugger,
+    breakpoints,
+    currentLines,
   };
 });

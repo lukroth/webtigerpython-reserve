@@ -1,9 +1,63 @@
+Version 1.9.1
+
+- HOTFIX: Packages are installed on demand, GPanel runs and the debugger works again when the app is embedded in an iframe
+- HOTFIX: The publish job no longer commits the Electron installers to the mirror
+- HOTFIX: Old share links (#?code=...) open the shared program again instead of a garbled or empty one
+
+Version 1.9.0
+
+- Add experimental ESP32 (MicroPython) device support, only shown after calling experimental() in the browser console
+- BUGFIX: Sprites from the bundled sprite folder, like sprites/pony_1.gif, were not found by GameGrid
+- Add toWindowX(), toWindowY(), toWindowWidth(), toWindowHeight() to GPanel to convert pixels to user coordinates
+- Add toUserX(), toUserY(), toUserWidth(), toUserHeight() to GPanel to convert user coordinates to pixels
+- CHANGE: Images in a GPanel without a given size are now drawn at the TigerJython size, as the default GPanel window is 600 pixels wide
+- CHANGE: The app can be embedded in the Safe Exam Browser on iPad, as the server now sends Cross-Origin-Resource-Policy: cross-origin
+- BUGFIX: GameGrid could not find its system sounds (GGSound) or the bundled sounds given by path, like wav/ping.wav
+
+Version 1.8.1
+
+- HOTFIX: The spinner next to the disconnect button no longer spins forever for the micro:bit and Calliope
+- HOTFIX: The repeat loop works again in the debugger
+- HOTFIX: The Docker image builds again; the turtle renderer package no longer triggers a build during install
+
+Version 1.8.0
+
+- Add contributors section to the info page
+- Rework licenses section in the info page
+- Add setStartPosition() to the robotContext library for the robotic simulator
+- Add setStartDirection() to the robotContext library for the robotic simulator
+- Add enableTrace() to the robotContext library for the robotic simulator
+- Add enableRotCenter() to the robotContext library for the robotic simulator
+- Add useBackground() to the robotContext library for the robotic simulator
+- Add useObstacle() to the robotContext library for the robotic simulator
+- Add setBeamAreaColor() to the robotContext library for the robotic simulator
+- Add setProximityCircleColor() to the robotContext library for the robotic simulator
+- Add setMeshTriangleColor() to the robotContext library for the robotic simulator
+- Add eraseBeamArea() to the robotContext library for the robotic simulator
+- Add iframe control for the debugger'
+- Add drums to JythonMusic
+- BUGFIX: Cursor was invisible over the turtle canvas while turtle code was running
+- CHANGE: Keyboard state tracking extracted into the keytrack npm package
+- CHANGE: Turtle rendering was extracted into a standalone package (@tigerpython/turtle-renderer), installed from its own GitLab repo instead of living in this repo
+- CHANGE: Adjusted speed of left()/right() for more realistic simulation of the robotic library
+- Add xBot device support
+- BUGFIX: makeTurtle() was changing the sprite when passing an color as argument
+- Add file system support: a program can now consist of several files and folders, managed in the file tree of the sidebar, with upload, download, drag and drop and imports between files
+- Add Git support: clone a repository into the workspace, then commit and push changes back
+- Add OneDrive support: import and export the workspace
+- Add run file selection: right click a file to pin it as the one the run button executes; with nothing pinned the file currently open is run
+- CHANGE: Share links now carry the whole file system, including folders and binary files. Existing single file links keep working
+- CHANGE: micro:bit and Calliope need a flat file system without images, and flash every file of the workspace. main.py is always the run file
+
 Version 1.7.1
 
 - HOTFIX: Show function arguments in debugger also when they are not used.
 
 Version 1.7.0
 
+- Add: clone() to turtle library
+- BUGFIX: GPanel no longer gives a zero division error when rerunning while using the mousePressed function
+- Add image() to gpanel library
 - CHANGE: setLED, setRGB and posRGB are now consistent across the mbrobot libraries
 - BUGFIX: GPanel dots are accurate when using the onMousePressed function
 - BUGFIX: GPanel dots no longer move after a certain threshold of drawing operations because flatten() does not slightly move the canvas to the right anymore

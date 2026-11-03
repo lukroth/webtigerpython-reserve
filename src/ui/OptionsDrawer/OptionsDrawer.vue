@@ -7,12 +7,18 @@
   >
     <v-container v-if="optionsDrawer" fluid>
       <v-list>
-        <v-list-item @click.stop="uploadFile" prepend-icon="mdi-open-in-app">
+        <v-list-item
+          @click.stop="uploadFile"
+          prepend-icon="mdi-open-in-app"
+          :disabled="!isCurrentFilePython"
+          data-testid="loadFile"
+        >
           {{ $t("options-bar.program-load") }}
         </v-list-item>
         <v-list-item
           @click.stop="saveFile"
           prepend-icon="mdi-content-save"
+          :disabled="!isCurrentFilePython"
           data-testid="saveFile"
         >
           {{ $t("options-bar.program-save") }}
@@ -26,7 +32,7 @@
             }
           "
         >
-          Debugger (beta)
+          {{ $t("options-bar.debugger-beta") }}
           <template #append>
             <v-switch
               v-model="debugMode"
@@ -39,9 +45,11 @@
         <v-list-item>
           <v-select
             :label="$t('options-bar.device')"
+            :key="deviceSelectKey"
+            data-testid="deviceSelect"
             :model-value="currentDeviceName"
             :items="devices"
-            @update:model-value="updateDevice"
+            @update:model-value="onDeviceSelected"
           />
         </v-list-item>
         <v-list-item>
@@ -50,6 +58,7 @@
             :model-value="locale"
             :items="languageList"
             @update:model-value="updateLanguage"
+            no-auto-scroll
           >
             <template v-slot:selection="data">
               <v-avatar tile size="24">
@@ -174,13 +183,12 @@
 <script lang="ts">
 import { saveAs } from "file-saver";
 import { storeToRefs } from "pinia";
-import { defineComponent } from "vue";
+import { computed, defineComponent, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import VueMarkdown from "vue-markdown-render";
 
 import { appStateStore } from "@/appStateStore";
 import { deviceStore } from "@/devices/deviceStore";
-import { Midi } from "@tonejs/midi";
 import { alertStore } from "../Alerts/alertStore";
 import { codeStore } from "../Editor/codeStore";
 import { loadDocs } from "../Tutorials/TutorialRouter";
@@ -203,12 +211,17 @@ export default defineComponent({
     const { debugMode, advancedSettingsOpen, devToolsOpen, analyticsConsent } =
       storeToRefs(appStateStore());
     const { locale } = useI18n();
-    const { currentDeviceName } = storeToRefs(deviceStore());
+    const { currentDeviceName, availableDevices } = storeToRefs(deviceStore());
+
+    const isCurrentFilePython = computed(() =>
+      codeStore().currentOpenFile.endsWith(".py"),
+    );
 
     function updateLanguage(lang: string) {
       locale.value = lang;
       loadDocs();
       localStorage.setItem("lang", lang);
+      document.documentElement.lang = lang;
     }
     const languageList = [
       {
@@ -226,6 +239,10 @@ export default defineComponent({
       {
         title: "Español",
         value: "es",
+      },
+      {
+        title: "हिन्दी",
+        value: "hi",
       },
       {
         title: "Italiano",
@@ -272,9 +289,9 @@ export default defineComponent({
       try {
         const response: string = await userInputStore().textInput(
           "UI-dialog.enter-file-name",
-          codeStore().lastFileName,
+          codeStore().currentOpenFile,
           "string",
-          codeStore().lastFileName != "main.py",
+          codeStore().currentOpenFile != "main.py",
         );
         const blob = new Blob([codeStore().code], {
           type: "text/plain;charset=utf-8",
@@ -285,7 +302,8 @@ export default defineComponent({
         } else {
           filename = response + ".py";
         }
-        codeStore().lastFileName = filename;
+        // Only a download - the name chosen here is the file on disk, and
+        // must not rename the file open in the editor.
         saveAs(blob, filename);
         optionsDrawer.value = false;
       } catch (error) {
@@ -295,27 +313,6 @@ export default defineComponent({
       return;
     }
 
-    async function sendMidiToBackend(midi_data: any) {
-      // lazily load musicstores
-      const music = (await import("../../sound/musicStore")).musicStore();
-
-      try {
-        //const response = await music.handleSound([".processMidi", midi_data]);
-        const response = await music.handleSound([
-          "__main__.processMidi",
-          midi_data,
-        ]);
-        console.log("midi processed via musicstore", response);
-
-        //const resp_json = JSON.stringify(response, null, 2);
-        const resp_json = response;
-        const blob = new Blob([resp_json], { type: "application/json" });
-        saveAs(blob, "midi_converted_to_score.json");
-      } catch (e) {
-        console.log("couldn't send midi to backend via musicstore", e);
-      }
-    }
-
     /**
      *
      * @param val is the country-code which is en for english changed to gb for the flag.
@@ -323,72 +320,38 @@ export default defineComponent({
     function enToGb(val: String): String {
       if (val === "en") {
         return "gb";
+      } else if (val === "hi") {
+        return "in";
       } else {
         return val;
       }
     }
     /**
-     * Uploads a file to the editor.
-     * If the file is a python file, it will be loaded into the editor.
-     * If the file is a midi file, it will be converted to a score and added to the file system.
-     * If the file is an audio file, it will be loaded as an audio sample.
-     * If the file is not supported, an error message will be shown.
+     * Loads a Python file from disk into the currently open file, replacing
+     * its content. The file picked on disk is a source of content only - it
+     * does not become a new file in the workspace, and does not rename the
+     * one being edited. Non-Python files (midi/audio samples etc.) are
+     * handled by "Add additional file" in the advanced options instead.
      */
     function uploadFile() {
+      if (!isCurrentFilePython.value) {
+        return;
+      }
       let input: HTMLInputElement = document.createElement("input");
       input.type = "file";
-      // accepts both .py as well as .mid
-      input.accept = ".py,.mid,.wav,.aif,.aiff";
+      input.accept = ".py";
       input.onchange = (_this) => {
         if (input.files && input.files.length > 0) {
           let file = Array.from(input.files)[0];
 
-          // python files
           if (file.name.endsWith(".py")) {
             var fileReader = new FileReader();
             fileReader.readAsText(file, "UTF-8");
             fileReader.onload = function () {
               codeStore().code = fileReader.result as string;
-              codeStore().lastFileName = file.name;
               deviceStore().checkSwitchDevice(fileReader.result as string);
               optionsDrawer.value = false;
             };
-          } else if (file.name.endsWith(".mid")) {
-            var fileReader = new FileReader();
-            fileReader.readAsArrayBuffer(file);
-            fileReader.onload = function () {
-              if (fileReader.result instanceof ArrayBuffer) {
-                const midi = new Midi(fileReader.result);
-                const midi_data = midi.tracks.map((track: any) => ({
-                  instrument: track.instrument.number,
-                  title: track.name || "untitled",
-                  notes: track.notes.map((note: any) => ({
-                    pitch_name: note.name,
-                    midi_pitch: note.midi,
-                    time: note.time,
-                    duration: note.duration,
-                    velocity: note.velocity,
-                  })),
-                }));
-                console.log("frontend midi data:", midi_data);
-                sendMidiToBackend(midi_data);
-              }
-            };
-            // TODO: remove, is redundant; entire functionality in codeStore.ts
-            // for audioSample
-          } else if (
-            file.name.endsWith(".wav") ||
-            file.name.endsWith(".aif") ||
-            file.name.endsWith(".aiff")
-          ) {
-            const audioUrl = URL.createObjectURL(file);
-            console.log("audioSample audio file URL:", audioUrl);
-            // expose url on global window object
-            (window as any).uploadedAudioSampleUrl = audioUrl;
-            alertStore().showAlert(
-              "info",
-              "uploaded audio sample loaded: " + audioUrl,
-            );
           } else {
             alertStore().showAlert("error", "file type not supported");
           }
@@ -400,13 +363,32 @@ export default defineComponent({
       input.remove();
     }
 
+    const useBetaForDevices = deviceStore().useBetaForDevices;
+    const devices = computed(() =>
+      availableDevices.value.map((device) => ({
+        title: useBetaForDevices.includes(device) ? device + " (Beta)" : device,
+        value: device,
+      })),
+    );
+
+    // updateDevice can refuse the switch (see ensureWorkspaceFitsDevice); the
+    // select is only one-way bound, so remount it afterwards to make sure what
+    // it displays matches the device the store actually settled on.
+    const deviceSelectKey = ref(0);
+    async function onDeviceSelected(deviceName: any) {
+      await deviceStore().updateDevice(deviceName);
+      deviceSelectKey.value++;
+    }
+
     return {
       optionsDrawer,
       currentDeviceName,
+      isCurrentFilePython,
       saveFile,
       uploadFile,
-      updateDevice: deviceStore().updateDevice,
-      devices: deviceStore().devices,
+      onDeviceSelected,
+      deviceSelectKey,
+      devices,
       updateLanguage,
       languageList,
       enToGb,

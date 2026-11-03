@@ -44,9 +44,9 @@
 <script lang="ts">
 import { copyToClipboard } from "@/utils";
 import { EditorView } from "@codemirror/view";
+import { tigerPythonLanguage } from "@tigerpython/codemirror-lang-tigerpython";
 import { defineComponent } from "vue";
 import { Codemirror } from "vue-codemirror";
-import { tigerPythonLanguage } from "../../../lib/lang-tigerpython/dist/index";
 import { DragContext, setDragContext } from "../Editor/dnd/dnd";
 import { syntaxHighlightExtension } from "../Editor/extensions/syntaxHighlight";
 

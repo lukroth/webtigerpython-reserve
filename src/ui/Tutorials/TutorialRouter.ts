@@ -1,3 +1,6 @@
+//Note: This Router file is also in the OAuth callback route (/oauth/callback)
+
+import OAuthCallback from "@/auth/components/OAuthCallback.vue";
 import { i18n } from "@/localisation";
 import axios, { AxiosResponse } from "axios";
 import { ref } from "vue";
@@ -162,6 +165,11 @@ const routes = [
     name: "root",
     component: TutorialMenu,
   },
+  {
+    path: "/oauth/callback",
+    name: "OAuthCallback",
+    component: OAuthCallback,
+  },
 ];
 
 const router = createRouter({
@@ -198,7 +206,14 @@ router.afterEach((to, from) => {
       .getElementById(to.hash.slice(1))
       ?.scrollIntoView({ behavior: "smooth" });
   }
-  window.history.replaceState({}, document.title, to.path + to.hash);
+
+  // Preserve query parameters for OAuth callback route
+  if (to.path === "/oauth/callback") {
+    // Don't modify the URL for OAuth callback - it needs the query parameters
+    console.log("Skipping history.replaceState for OAuth callback route");
+  } else {
+    window.history.replaceState({}, document.title, to.path + to.hash);
+  }
 });
 
 export default router;

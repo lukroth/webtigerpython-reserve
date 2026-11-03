@@ -1,6 +1,8 @@
 # Translations for WebTP's GUI
 top-bar:
   start-button-hover: Run
+  start-button-hover-runfile: "Run {file} (pinned as run file)"
+  no-python-file: No Python file available to run
   stop-button-hover: Stop
   export-button-hover: Export Code
   connect-button-usb-hover: Connect with USB device
@@ -18,6 +20,11 @@ top-bar:
   debug-breakpoint: Go to Breakpoint
   database-remove-hover: Remove Databases
   database-remove-dialog: "Are you sure that you want to remove database content? This action cannot be undone."
+  beta-warning: Internal beta version. Not suited for teaching
+  file-system-hover: "File System (Beta)"
+  docs-hover: Docs
+  experimental-warning: Internal experimental version. Not suited for teaching
+  tagline: TigerJython for the Web
 options-bar:
   device: Device
   language: Language
@@ -40,7 +47,6 @@ options-bar:
     mobile-no-canvas: Mobile No Canvas
   info-page: Information
   add-file: Add additional file
-  clear-files: Clear additional files
   clear-files-confirm: "Are you sure that you want to remove additional files? This action cannot be undone."
   voice-assistant: Voice Assistent
   voice-velocity: Speech Speed
@@ -58,6 +64,8 @@ options-bar:
     WebEduPy and WebTigerPython are two IDEs for Python programming. WebTigerPython uses a Python dialect with two main differences from standard Python
     - It supports a repeat loop
     - Inputs are automatically casted to the fitting type
+  debugger-beta: Debugger (beta)
+  full-traceback: Full Traceback
 
 info-page:
   title: Information about WebTigerPython
@@ -80,12 +88,20 @@ info-page:
   contact:
     title: Contact
     text: "Please send your feedback and suggestions to the following e-mail address: contact (at) tigerpython.ch"
-  credits:
-    title: Credits
+  libraries:
+    title: Libraries
+    view-licenses: View third-party licenses
+    licenses-dialog-title: Third-party licenses
+    filter: Filter
+    loading: Loading…
+    no-license-file: No license file found in the package.
+  contributors:
+    title: Contributors
   copyright:
     title: Copyright
     text: |
-      The application is actively developed by the ABZ of ETH Zurich. The use of the application is free of charge. The source code is [available here](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp) and is published under the Mozilla Public License v2.
+      The application is actively developed by the ABZ of ETH Zurich. The use of the application is free of charge. The source code is [available here](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core) and is published under the Mozilla Public License v2.
+  minor-contributions: Minor contributions
 canvas:
   canvas: Canvas
   robotic: Robotics
@@ -100,10 +116,25 @@ tutorial:
   lang-not-available: Documentation not available in current language
 
 UI-error:
+  file-name-empty: "The file name cannot be empty."
+  file-name-invalid-chars: "A file name cannot contain / \\ : * ? \" < > {'|'}"
+  file-name-reserved: "That is not a valid file name."
+  file-name-too-long: "The file name is too long (max 255 characters)."
+  folder-name-empty: "The folder name cannot be empty."
+  folder-name-invalid-chars: "A folder name cannot contain / \\ : * ? \" < > {'|'}"
+  folder-name-reserved: "That is not a valid folder name."
+  folder-name-too-long: "The folder name is too long (max 255 characters)."
   file-type-error: Only Python files allowed
   file-upload-failed: File upload failed
+  prog-load-failed: "Failed to load program from URL (status {status})"
+  prog-load-failed-network: "Failed to load program from URL"
 
 UI-dialog:
+  editor-placeholder-text: "Text content goes here..."
+  editor-placeholder-csv: "CSV content goes here..."
+  editor-placeholder-markdown: "Markdown content goes here..."
+  editor-placeholder: "Code goes here..."
+  enter-folder-name: "Enter folder name"
   bug-report-title: Bug report
   bug-report-description: Describe what you wanted to do, then describe what you expected to happen and what actually happened. If you want to be updated on the given bug, please enter your email address. The code and console log will be attached to the report.
   bug-report-title-tag: Title
@@ -130,6 +161,12 @@ device:
   connection-success: Successfully connected to device
   multiple-devices: Multiple devices connected. Please disconnect all but one device.
   no-space: Space limit exceeded. Shorten your code or use less imports to make it fit on the device.
+  flat-fs-prompt: The micro:bit and Calliope mini have no folders and can only store text files. To use this device, your workspace has to be adapted.
+  flat-fs-will-move: "These files will be moved to the top level:"
+  flat-fs-will-delete: "These files will be permanently deleted:"
+  flat-fs-conflict: "Cannot switch device: these files would end up with the same name at the top level - rename one of them and update the import in your code. {conflicts}"
+  flat-fs-no-folders: Folders cannot be created while a micro:bit or Calliope mini is selected.
+  calliope-single-file: "The Calliope mini 1/2 can only run one file, so imported files are copied into your program. That only works with 'from <name> import *'. Please change: {imports}"
   flash-success: Flashing successfull
   flash-failure: Flashing failed
   enter-number: "Enter the Nr. shown on your Oxocard.\n  > PAIRING > DONE "
@@ -161,6 +198,7 @@ console:
   read-output: Read aloud
   stop-read: Stop audio
   logo-support: Supported by
+  parameters: "Parameters:"
 
 microbit:
   not-loaded: MicroPython not loaded
@@ -217,3 +255,124 @@ cursoractivity:
   greater-than: greater than
   exclamation: exclamation mark
   tilde: tilde
+
+file-tree:
+  delete-all-files: Delete all Files
+  remove-repository: Remove Repository
+  delete-folder: Delete Folder
+  set-run-file: Set as Run File
+  unset-run-file: Unset Run File
+  rename: Rename
+  duplicate: Duplicate
+  delete: Delete
+  run-this-file: Run this Python file
+  add-file-or-directory: Add file or directory
+  add-folder: Add Folder
+  add-file: Add File
+  upload-files: Upload Files
+  provider-sync-folder: Sync Folder
+  provider-upload-files: Upload Files
+  provider-confirm-clone: Confirm clone
+  provider-cancel: Cancel
+  processing: Processing...
+
+file-viewer:
+  search-in-table: Search in table...
+  csv-no-data: No CSV Data
+  csv-empty: The file appears to be empty
+  csv-parsing: Parsing CSV data...
+  csv-rows: "{n} rows"
+  csv-columns: "{n} columns"
+  db-collapse-sidebar: Collapse sidebar
+  db-expand-sidebar: Expand sidebar
+  db-primary-key: (Primary Key)
+  db-select-table: Select a table
+  db-select-table-hint: Choose a table from the list to view its contents
+  db-empty: Empty Database
+  db-empty-hint: This database contains no tables
+  db-loading: Loading database...
+  db-error: Error Loading Database
+  db-retry: Retry
+  font-loading: Loading font...
+  font-preview-text: Preview text
+  pdf-document: PDF Document
+  pdf-pages: "{n} pages"
+  pdf-open-new-tab: Open in new tab
+  pdf-loading: Loading PDF...
+  pdf-failed: "Failed to load PDF:"
+  pdf-try-new-tab: Try opening in new tab
+  pdf-viewer: PDF Viewer
+  archive-files: "{n} file(s)"
+  archive-zip-only: Extraction is currently only supported for ZIP files.
+  archive-extracted: "Successfully extracted {n} file(s)!"
+  archive-extract: Extract Archive
+  archive-download: Download
+  unrecognized-file: Unrecognized file type - read-only
+  empty-file: This file is empty or could not be displayed.
+  audio-unsupported: Your browser does not support the audio element.
+  audio-loading: Loading audio...
+  audio-failed: "Failed to load audio:"
+  video-loading: Loading video...
+  exit-fullscreen: Exit Fullscreen
+  md-no-content: No Markdown Content
+  md-empty: The file appears to be empty or doesn't contain any markdown.
+  md-rendering: Rendering markdown...
+
+git-window:
+  info-title: Git Repository Information
+  repository: Repository
+  no-repo-hint: Clone a repository to see detailed information
+  remote-url: Remote URL
+  token: GitHub Token (PAT)
+  last-synced: Last Synced (Cloned or Commit&Pushed)
+  last-commit-message: Last Commit Message
+  changes-since-commit: Changes Since Last Commit
+  new-files: New files
+  modified-files: Modified files
+  deleted-files: Deleted files
+  total-changes: Total changes
+  close: Close
+  edit-token: Edit token
+  delete-token: Delete token
+  save: Save
+  cancel: Cancel
+  confirm-title: Confirm Commit & Push
+  confirm-intro: "You are about to commit and push the following changes:"
+  commit-message: Commit message (optional)
+  total-changes-label: "Total changes:"
+  confirm-yes: Yes, Commit & Push
+  confirm-no: No, Cancel
+  new-files-count: "New Files ({n})"
+  modified-files-count: "Modified Files ({n})"
+  deleted-files-count: "Deleted Files ({n})"
+
+onedrive:
+  import-title: Import from OneDrive
+  export-title: Export to OneDrive
+  info-title: OneDrive Information
+  sign-in-prompt: Please sign in with Microsoft to access OneDrive
+  sign-in: Sign In
+  sign-in-again: Sign In Again
+  import-from-link: Import from OneDrive Share Link
+  import-from-link-hint: Paste a OneDrive share link to a folder shared with your account.
+  import: Import
+  import-from-my: Import from My OneDrive
+  import-from-my-hint: Browse and connect to a folder from your OneDrive account.
+  import-from-my-button: Import from my OneDrive
+  folder-empty: This folder is empty
+  import-folder: "Import Folder:"
+  export-here: Export here
+  parent-folder: Go to parent folder
+  import-entire-folder: Import entire folder
+  not-logged-in: Not logged in
+  sign-in-hint: Sign in to access your OneDrive files
+  login: Login to OneDrive
+  logged-in-as: Logged in as
+  connected-folder: Connected folder
+  logout: Logout
+  close: Close
+
+oauth:
+  completing: Completing authentication... Please wait.
+  success: You have been successfully authenticated! Redirecting...
+  return: Return to WebTigerPython

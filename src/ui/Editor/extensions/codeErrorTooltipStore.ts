@@ -15,7 +15,12 @@ export const toolTipStore = defineStore("toolTipStore", () => {
   const errRef: Ref<any> = ref(null);
 
   function getErrorTooltips(state: EditorState): readonly Tooltip[] {
-    if (errRef.value) {
+    if (errRef.value && codeStore().currentOpenFile == errRef.value.filename) {
+      // Guard: the error line may belong to a different file (e.g. the run file
+      // vs. an open imported module). Skip silently if out of range.
+      if (errRef.value.line < 1 || errRef.value.line > state.doc.lines) {
+        return [];
+      }
       let errorToolTip: Tooltip = {
         pos: state.doc.line(errRef.value.line).from + errRef.value.offset,
         above: false,
@@ -40,22 +45,41 @@ export const toolTipStore = defineStore("toolTipStore", () => {
       backgroundColor: "red",
       color: "white",
       border: "none",
-      padding: "2px 7px",
+      padding: "2px 6px",
       borderRadius: "4px",
-      "& .cm-tooltip-arrow:before": {
-        borderTopColor: "red",
-      },
       "& .cm-tooltip-arrow:after": {
-        borderTopColor: "red",
+        borderBottomColor: "transparent",
       },
+      "& .cm-tooltip-arrow:before": {
+        borderBottomColor: "red",
+      },
+    },
+    ".cm-tooltip-below .cm-tooltip-arrow": {
+      top: "-6px !important",
     },
   });
 
   const errorTooltipField = StateField.define<readonly Tooltip[]>({
     create: getErrorTooltips,
 
+    /**
+     * removes tooltip if clicked on editor
+     * @param tooltips
+     * @param tr transaction
+     * @returns Tooltip
+     */
     update(tooltips, tr) {
-      if (tr.selection) {
+      // Typescript ignore due to inconsitant type definitions. According to typescript there is only a field
+      // annotation which is not correct.
+      if (
+        //@ts-ignore
+        tr.annotations &&
+        //@ts-ignore
+        Object.values(tr.annotations).some((an) => {
+          //@ts-ignore
+          return an.value == "select.pointer";
+        })
+      ) {
         errRef.value = null;
         return [];
       }
@@ -81,7 +105,9 @@ export const toolTipStore = defineStore("toolTipStore", () => {
     try {
       errRef.value = error;
       // makes the Editor to Scroll to Error position
-      const { view, state } = storeToRefs(codeStore());
+      const { view } = storeToRefs(codeStore());
+      const docLines = view.value?.state.doc.lines ?? 0;
+      if (error.line < 1 || error.line > docLines) return;
       let pos =
         view.value?.state.doc.line(errRef.value.line).from +
         errRef.value.offset;

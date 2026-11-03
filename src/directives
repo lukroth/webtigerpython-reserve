@@ -1,0 +1,37 @@
+import { DirectiveBinding, ObjectDirective } from "vue";
+
+type El = Element & { __origDisplay?: string };
+
+function toggleNext(el: El, value: boolean) {
+  const next = el.nextElementSibling as HTMLElement | null;
+  if (!next) return;
+  if (next.__origDisplay === undefined)
+    next.__origDisplay = next.style.display || "";
+  next.style.display = value ? next.__origDisplay || "" : "none";
+}
+
+function restoreNext(el: El) {
+  const next = el.nextElementSibling as HTMLElement | null;
+  if (!next) return;
+  if (next.__origDisplay !== undefined) {
+    next.style.display = next.__origDisplay;
+    delete next.__origDisplay;
+  } else {
+    next.style.display = "";
+  }
+}
+
+const showNext: ObjectDirective = {
+  mounted(el: Element, binding: DirectiveBinding) {
+    toggleNext(el as El, Boolean(binding.value));
+  },
+  updated(el: Element, binding: DirectiveBinding) {
+    if (binding.value !== binding.oldValue)
+      toggleNext(el as El, Boolean(binding.value));
+  },
+  unmounted(el: Element) {
+    restoreNext(el as El);
+  },
+};
+
+export default showNext;

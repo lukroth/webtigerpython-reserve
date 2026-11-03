@@ -19,6 +19,23 @@ from .soundconverter import SoundConverter
 from .soundplayerlistener import SoundPlayerListener
 
 
+def _resolve_sound_path(path):
+    """Finds a sound in the working directory, then in the bundled assets at the filesystem root.
+
+    The system sounds are named like wav/_ping.wav, the bundled files wav/ping.wav.
+    """
+    head, name = os.path.split(path)
+    if not name:
+        return None
+    names = [name, name[1:]] if name.startswith("_") else [name]
+    for candidate_name in names:
+        local = os.path.join(head, candidate_name)
+        for candidate in (local, "/" + local):
+            if os.path.isfile(candidate):
+                return candidate
+    return None
+
+
 class SoundPlayer:
     """
     Class for playing sound files using pygame.mixer.
@@ -88,8 +105,9 @@ class SoundPlayer:
                 self.mixerIndex = -1
             
             # Check if it's a file or URL
-            if os.path.exists(self.audioPathname):
-                self.audioFile = self.audioPathname
+            resolved = _resolve_sound_path(self.audioPathname)
+            if resolved is not None:
+                self.audioFile = resolved
             # else assume it's a resource to be loaded from JAR (not implemented)
         
         # Check for (resourceObj, pathname, mixerIndex) or (resourceObj, pathname)

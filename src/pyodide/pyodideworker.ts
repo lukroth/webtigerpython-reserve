@@ -1,110 +1,153 @@
-import { createWorkingDir, mountFS, syncFS } from "@/file_system/fs_worker";
+import type { FileWorkerSyncApi } from "@/file_system/fileWorker";
+import { loadAssets } from "@/pyodide/jythonAssets";
+import { mountFileWorkerFS } from "@/file_system/fileWorkerFS";
 import pythonPackageUrl from "@/python/python_package.tar.gz?url";
-import { AudioWorkerAPI } from "@/sound/fakeAudioContext";
-import {
-  borderFill,
-  injectWorker,
-  takeScreenshot,
-} from "@/ui/CanvasTabs/gpanel/gpanel";
+import { replaceTPloops } from "@/TigerPythonUtils";
+import { borderFill, takeScreenshot } from "@/ui/CanvasTabs/gpanel/gpanel";
+import { AnimatedGIF } from "@pixi/gif";
 import * as Comlink from "comlink";
+import { codeToKeyCodeMapping } from "keytrack";
 import * as PIXI from "pixi.js";
-import { PyodideInterface } from "pyodide";
+import { loadPyodide, PyodideInterface } from "pyodide";
 import {
   loadPyodideAndPackage,
   makeRunnerCallback,
   pyodideExpose,
   PyodideFatalErrorReloader,
 } from "pyodide-worker-runner";
+import type { Remote } from "synclink";
+import type { HostBridgehead } from "./host_bridge/host";
+import { WorkerBridgehead } from "./host_bridge/worker";
 
 PIXI.DOMAdapter.set(PIXI.WebWorkerAdapter);
 
 let runner: any;
 let WTPSessionID: string;
-let idbfsMounted = false;
+let sharedFsMounted = false;
+const workerBridgehead = new WorkerBridgehead();
+const isElectron =
+  typeof process !== "undefined" &&
+  typeof process.versions === "object" &&
+  !!process.versions.electron;
+// Packaged Electron serves the app from a custom protocol, where the absolute
+// "/pyodide/" of the web build does not resolve.
+const PYODIDE_INDEX_URL = isElectron
+  ? new URL("../pyodide/", import.meta.url).toString()
+  : "/pyodide/";
 
-function createMissingDirsForFile(pyodide: PyodideInterface, filePath: string) {
-  let parent = pyodide.PATH.dirname(filePath);
+/**
+ * Creates a working directory in the Pyodide file system and changes the
+ * current working directory to it - this is the path SharedFS later gets
+ * mounted at (see mountFileWorkerFS/initFSWorker below).
+ * @param pyodide
+ * @param workDir the working directory name, typically the session ID
+ */
+function createWorkingDir(pyodide: PyodideInterface, workDir: string) {
   // @ts-ignore
-  if (!pyodide.FS.analyzePath(parent).exists) {
-    createMissingDirsForFile(pyodide, parent);
-    // @ts-ignore
-    pyodide.FS.mkdir(parent);
+  pyodide.FS.mkdir(workDir);
+  pyodide.runPython(`import os \nos.chdir('${workDir}')`);
+}
+
+/**
+ * Evicts cached user modules from sys.modules so that edited files are
+ * reloaded on the next import. Only needed in vanilla Python mode - TigerPython
+ * mode handles cleanup via the import hook.
+ * @param pyodide
+ */
+async function clearPythonModuleCache(pyodide: PyodideInterface) {
+  const clearCacheCode = `
+import sys
+import os
+
+current_dir = os.getcwd()
+modules_to_remove = [
+    name for name, mod in list(sys.modules.items())
+    if mod is not None
+    and getattr(mod, '__file__', None) is not None
+    and os.path.commonpath([current_dir, mod.__file__]) == current_dir
+]
+for name in modules_to_remove:
+    sys.modules.pop(name, None)
+len(modules_to_remove)
+`;
+
+  const start = Date.now();
+  const removedCount = pyodide.runPython(clearCacheCode);
+  console.log(
+    `[clearPythonModuleCache] Cleared ${removedCount} module(s) in ${Date.now() - start} ms`,
+  );
+}
+
+// The main thread hands us one end of a MessageChannel whose other end went
+// to the file worker, right after this worker is created (see
+// pyodideStore.ts). Resolves once that port arrives so initFSWorker() can
+// wait for it instead of racing it.
+let resolveFileWorkerProxy: (proxy: Remote<FileWorkerSyncApi>) => void;
+const fileWorkerProxyPromise = new Promise<Remote<FileWorkerSyncApi>>(
+  (resolve) => {
+    resolveFileWorkerProxy = resolve;
+  },
+);
+self.addEventListener("message", async (ev: MessageEvent) => {
+  if (ev.data?.__sharedFsPort) {
+    const Synclink = await import("synclink");
+    resolveFileWorkerProxy(
+      Synclink.wrap<FileWorkerSyncApi>(ev.data.port as MessagePort),
+    );
+  } else if (ev.data?.__sharedFsRequestPort) {
+    // Fallback path for when crossOriginIsolated isn't available - see
+    // fileWorkerSyncMessageProxy.ts. The proxy it returns duck-types
+    // Remote<FileWorkerSyncApi> closely enough (every call site here already
+    // does `(proxy.op(args) as any).syncify()`) that nothing downstream of
+    // fileWorkerProxyPromise needs to know which path was taken.
+    const { makeSyncMessageProxy } = await import(
+      "@/file_system/fileWorkerSyncMessageProxy"
+    );
+    resolveFileWorkerProxy(
+      makeSyncMessageProxy(
+        ev.data.port as MessagePort,
+        ev.data.channel,
+      ) as Remote<FileWorkerSyncApi>,
+    );
   }
-}
-
-async function eagerLoadAsset(
-  pyodide: PyodideInterface,
-  assetSourceUrl: string,
-  assetTargetPath: string,
-) {
-  let response = await fetch(assetSourceUrl);
-  let buffer = new Uint8Array(await response.arrayBuffer());
-  createMissingDirsForFile(pyodide, assetTargetPath);
-  pyodide.FS.writeFile(assetTargetPath, buffer);
-}
-
-async function lazyLoadAsset(
-  pyodide: PyodideInterface,
-  assetSourceUrl: string,
-  assetTargetPath: string,
-) {
-  let parent = pyodide.PATH.dirname(assetTargetPath);
-  let filename = pyodide.PATH.basename(assetTargetPath);
-  createMissingDirsForFile(pyodide, assetTargetPath);
-  // @ts-ignore
-  pyodide.FS.createLazyFile(parent, filename, assetSourceUrl, true, false);
-}
+});
 
 // This is the reloader that will be used to reload Pyodide and assets in case of a fatal error
 const reloader = new PyodideFatalErrorReloader(async () => {
-  const pyodide = await loadPyodideAndPackage({
-    url: pythonPackageUrl,
-    format: "tar",
-  });
-
-  let assets_source_dir = "/assets/pygame_assets/";
-  let assets_target_dir = "/home/pyodide/" + WTPSessionID + "/";
-  createWorkingDir(pyodide, WTPSessionID);
-  //get list of available assets
-  let assets_file = await fetch(
-    pyodide.PATH.join(assets_source_dir, "available_assets.json"),
+  const pyodide = await loadPyodideAndPackage(
+    {
+      url: pythonPackageUrl,
+      format: "tar",
+    },
+    () =>
+      loadPyodide({
+        indexURL: PYODIDE_INDEX_URL,
+      }),
   );
-  let assets = await assets_file.json();
 
-  let asset_loading_mode = "lazy";
-  // load all assets
-  for (let asset of assets) {
-    // fix for windows, which uses forward slashes for the file tree
-    asset = asset.replace("\\", "/");
-    let current_asset_source_path = pyodide.PATH.join(assets_source_dir, asset);
-    let current_asset_target_path = pyodide.PATH.join(assets_target_dir, asset);
-    if (asset_loading_mode === "eager")
-      await eagerLoadAsset(
-        pyodide,
-        current_asset_source_path,
-        current_asset_target_path,
-      );
-    else if (asset_loading_mode === "lazy")
-      await lazyLoadAsset(
-        pyodide,
-        current_asset_source_path,
-        current_asset_target_path,
-      );
-    else throw Error("Invalid asset loading mode");
-  }
-
+  // Create session directory and set as working directory
+  createWorkingDir(pyodide, WTPSessionID);
+  loadAssets(pyodide);
   return pyodide;
 });
 
-async function initPyodideRunner(_WTPSessionID: string) {
+async function initPyodideRunner(
+  _WTPSessionID: string,
+  hostBridgehead: Comlink.Remote<HostBridgehead>,
+) {
   const start = Date.now();
   WTPSessionID = _WTPSessionID;
   await reloader.withPyodide(async (pyodide: PyodideInterface) => {
     pyodide.registerJsModule("PIXI", { ...PIXI });
     pyodide.registerJsModule("gpanel_js", {
+      codeToKeyCodeMapping,
       borderFill,
       takeScreenshot,
+      AnimatedGIF,
     });
+    pyodide.registerJsModule("TigerPythonJs", { replaceTPloops });
+    workerBridgehead.init(pyodide, hostBridgehead);
+    workerBridgehead.registerAsPyModule();
     await pyodide.loadPackage("micropip");
     runner = pyodide.pyimport("runner");
   });
@@ -112,18 +155,19 @@ async function initPyodideRunner(_WTPSessionID: string) {
   console.log(`pyodide loading time: ${end - start} ms`);
 }
 
-async function initCanvas(
-  canvas: OffscreenCanvas,
-  size: [number, number],
-  timestamp: string,
-) {
+async function initFSWorker() {
+  const start = Date.now();
+
+  const proxy = await fileWorkerProxyPromise;
   await reloader.withPyodide(async (pyodide: PyodideInterface) => {
-    injectWorker(pyodide, canvas, timestamp);
-    runner = pyodide.pyimport("runner");
-    await pyodide.runPython(
-      "from gpanel import resize\nresize(" + Math.min(size[0], size[1]) + ")",
-    );
+    if (!sharedFsMounted) {
+      console.log("[initFSWorker] Mounting shared filesystem...");
+      mountFileWorkerFS(pyodide, proxy);
+      sharedFsMounted = true;
+    }
   });
+  const end = Date.now();
+  console.log(`fs init time: ${end - start} ms`);
 }
 
 const runCode = pyodideExpose(async function runCode(
@@ -149,31 +193,72 @@ const runCode = pyodideExpose(async function runCode(
     if (extras.interruptBuffer) {
       pyodide?.setInterruptBuffer(extras.interruptBuffer);
     }
-    if (flags.multiFiles) {
-      if (!idbfsMounted) {
-        await mountFS(pyodide);
-        idbfsMounted = true;
+
+    const prepStart = Date.now();
+
+    // Scan all workspace .py files (used for [AssetLoader] and [loadPackagesFromImports])
+    let allCodeToScan = code;
+    let pythonFilesContent: Record<string, string> = { "main.py": code };
+
+    if (sharedFsMounted) {
+      try {
+        const proxy = await fileWorkerProxyPromise;
+        pythonFilesContent = await proxy.getAllPythonFilesFS();
+        for (const content of Object.values(pythonFilesContent)) {
+          allCodeToScan += "\n" + content;
+        }
+      } catch (err) {
+        console.warn(
+          "[Asset Loader] Error reading workspace Python files:",
+          err,
+        );
       }
-      await syncFS(pyodide, true);
     }
+
+    // Runner setup: ensure micropip is available, re-import the runner module, attach per-run callbacks
+    await pyodide.loadPackage("micropip");
     runner = pyodide.pyimport("runner");
     runner.set_callback(callback);
 
-    //load packages if needed
-    await pyodide.loadPackagesFromImports(code);
-    if (code.includes("database1")) {
-      await pyodide.loadPackage("sqlite3");
+    // Module cache clear: only needed in vanilla Python mode (TigerPython mode cleans up via the import hook)
+    if (flags.vanillaPython) {
+      await clearPythonModuleCache(pyodide);
     }
-    await runner.run_async(code, flags);
-    if (flags.multiFiles && flags.multiFiles == true) {
-      await syncFS(pyodide, false);
+
+    // Load packages required by user code (scans all workspace files to catch imports in user modules)
+    const pkgStart = Date.now();
+    const pyodidepy = pyodide.pyimport("pyodide");
+    const imports: string[] = pyodidepy.code
+      .find_imports(replaceTPloops(allCodeToScan))
+      .copy();
+    // if pygame is in imports, the community edition should be imported
+    const imports_load = imports.map((i) => {
+      if (i === "pygame") return "pygame-ce";
+      if (i === "PIL") return "pillow";
+      return i;
+    });
+    for (const importEl of imports_load) {
+      try {
+        await pyodide.loadPackage(importEl);
+      } catch {
+        console.debug(importEl, " not part of Pyodide Package");
+      }
     }
+    flags.imports = imports;
+    console.log(`[runCode] Packages loaded in ${Date.now() - pkgStart} ms`);
+
+    console.log(
+      `[runCode] Pre-run preparation complete in ${Date.now() - prepStart} ms`,
+    );
+
+    // CORE RUN FUNCTION
+    await runner.run_async(code, pythonFilesContent, flags);
   });
 });
 
 Comlink.expose({
   runCode,
   initPyodideRunner,
-  initCanvas,
-  AudioWorkerAPI,
+  initFSWorker,
+  workerBridgehead,
 });

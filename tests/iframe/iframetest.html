@@ -24,6 +24,12 @@
     <p>Specify Config and send it to Editor above</p>
     <button onclick="setCode(run)">run</button>
     <button onclick="setCode(stop_exec)">stop_exec</button>
+    <button onclick="setCode(debug)">debug</button>
+    <button onclick="setCode(debug_step)">debug_step</button>
+    <button onclick="setCode(debug_breakpoint)">debug_breakpoint</button>
+    <button onclick="setCode(debug_continue)">debug_continue</button>
+    <button onclick="setCode(set_breakpoints)">set_breakpoints</button>
+    <button onclick="setCode(get_breakpoints)">get_breakpoints</button>
     <button onclick="setCode(one_file)">one_file</button>
     <button onclick="setCode(two_files)">two_files</button>
     <button onclick="setCode(two_files_subfolder)">two_files_subfolder</button>
@@ -81,6 +87,15 @@
     };
     const run = { type: "run_code" };
     const stop_exec = { type: "stop_execution" };
+    const debug = { type: "debug_code" };
+    const debug_step = { type: "debug_step" };
+    const debug_breakpoint = { type: "debug_breakpoint" };
+    const debug_continue = { type: "debug_continue" };
+    const set_breakpoints = {
+      type: "set_breakpoints",
+      data: { filename: "main.py", lines: [2] },
+    };
+    const get_breakpoints = { type: "get_breakpoints" };
     const get_files = { type: "get_files" };
     const get_settings = { type: "get_settings" };
     function setCode(text) {

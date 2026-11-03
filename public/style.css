@@ -1,0 +1,9 @@
+/* Remove background when flag icon is used as avatar */
+.v-avatar--variant-flat:has(.fi) {
+  background-color: transparent;
+}
+
+/* Drag and drop */
+.cm-drag-in-progress .cm-line {
+  pointer-events: none;
+}

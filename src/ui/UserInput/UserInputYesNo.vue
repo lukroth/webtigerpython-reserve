@@ -3,6 +3,20 @@
     <v-card @keydown.enter="onConfirm(inputDialogText)" id="textInputContainer">
       <UserInputTitle />
       <v-card-text v-text="$t(inputDialogPrompt)"> </v-card-text>
+      <v-card-text
+        v-if="inputDialogDetails.length"
+        class="pt-0"
+        data-testid="inputDialogDetails"
+      >
+        <div
+          v-for="line in inputDialogDetails"
+          :key="line"
+          class="text-body-2"
+          style="white-space: pre-wrap"
+        >
+          {{ line }}
+        </div>
+      </v-card-text>
       <v-card-actions class="justify-center">
         <v-btn
           primary
@@ -37,6 +51,7 @@ export default defineComponent({
       inputPlaceholderText,
       inputDialogType,
       inputDialogOpen,
+      inputDialogDetails,
     } = storeToRefs(userInputStore());
 
     const confirmed: Ref<boolean> = ref(false);
@@ -58,6 +73,7 @@ export default defineComponent({
       inputDialogText,
       inputDialogPrompt,
       inputDialogOpen,
+      inputDialogDetails,
       onConfirm,
       form,
     };

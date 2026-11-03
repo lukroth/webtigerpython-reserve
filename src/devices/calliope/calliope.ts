@@ -9,10 +9,14 @@ import { deviceStore } from "../deviceStore";
 
 // Calliope custom Libraries
 import { consoleStore } from "@/ui/Console/consoleStore";
-import { codeStore } from "@/ui/Editor/codeStore";
-import { storeToRefs } from "pinia";
 
-import libraries from "../../../lib/robotics_libraries/calliope/libraries.json?raw";
+import { libraryMap } from "../roboticsLibraries";
+import { clearMicroPythonOutput } from "../microbit/mbutils";
+import {
+  ENTRY_POINT,
+  flashFilesystemToSimulator,
+  getWorkspaceFiles,
+} from "../simulatorFilesystem";
 
 type Port = {
   [x: string]: any;
@@ -30,7 +34,7 @@ export class calliope implements DeviceInterface {
   private connectFunc;
   public connectIcon: string = "serial-port";
 
-  static libraries: { [key: string]: string } = JSON.parse(libraries);
+  static libraries: { [key: string]: string } = libraryMap("calliope");
 
   public constructor() {
     console.log(calliope.libraries);
@@ -63,7 +67,18 @@ export class calliope implements DeviceInterface {
       return;
     }
 
-    let codeWithLibs = this.addLibraries(code);
+    const modules = await this.inlinableModules();
+    const unsupported = calliope.findUnsupportedImports(code, modules);
+    if (unsupported.length > 0) {
+      // Refused here rather than producing a hex that fails on the board with
+      // an ImportError the student has no way to connect back to this.
+      alertStore().showAlert("error", "device.calliope-single-file", 10000, {
+        imports: unsupported.join(", "),
+      });
+      return;
+    }
+
+    let codeWithLibs = this.addLibraries(code, modules);
     let hexfile = addIntelHexAppendedScript(
       this.microPythonFsString,
       codeWithLibs,
@@ -89,59 +104,120 @@ export class calliope implements DeviceInterface {
   }
 
   /**
-   * getLibaries used in code for simulator
-   * adds special libarary "calliope_mini.py" that only has one line "from calliopemini import *",
-   * to import the correct library for calliope mini 3 simulator
+   * Runs the code in the Calliope simulator - the same simulator the mini 3
+   * uses, which the iframe already points at for this device.
    * @param code code from user
-   * @returns libaries imported in the code and special "calliope_mini.py" library
    */
-  public async getLibariesForSimulator(code: string) {
-    var res: { fileName: string; fileCode: string }[] = [];
-    const { multiFiles } = storeToRefs(codeStore());
-    if (multiFiles.value) {
-      let files = await codeStore().getFiles();
-      for (let file in files) {
-        let fileData = files[file].data;
-        if (typeof fileData == "string") {
-          calliope.libraries[file.replace(/\.py$/, "")] = fileData;
-        }
-      }
-    }
-
-    // Too make the code compatable with simulator
-    // only added to simulator, does not affect other libaries
-    res.push({
-      fileName: "calliope_mini.py",
-      fileCode: "from calliopemini import *",
-    });
-    for (let key in calliope.libraries) {
-      if (code.includes(key)) {
-        res.push({ fileName: key + ".py", fileCode: calliope.libraries[key] });
-      }
-    }
-    return res;
+  public async runCode(code: string): Promise<void> {
+    clearMicroPythonOutput();
+    flashFilesystemToSimulator(await this.buildFilesystem(code));
   }
+
   /**
-   * Checks code for calliope_mini libraries and inlines them if needed. Additionally it creates a dictionary where it is specified in which line, how many lines are inserted
-   * @param code code to be exported for calliope
-   * @returns
+   * Everything that belongs on the simulated board, as file name -> contents:
+   * the user's workspace plus whichever bundled libraries any of it imports.
+   * @param entryCode the editor's current content for the run file, which may
+   *   not be saved to the workspace yet and so takes precedence over it
    */
-  public addLibraries(code: string): string {
+  protected async buildFilesystem(
+    entryCode: string,
+  ): Promise<Record<string, string>> {
+    // Programs for the mini 1/2 import calliope_mini, while the simulator
+    // provides calliopemini - this shim bridges the two. Declared first so a
+    // workspace file of the same name still wins.
+    const files: Record<string, string> = {
+      "calliope_mini.py": "from calliopemini import *",
+    };
+    Object.assign(files, await getWorkspaceFiles());
+    files[ENTRY_POINT] = entryCode;
+
+    // Bundled libraries aren't part of the workspace and wouldn't all fit
+    // beside it, so only the referenced ones are included - searched across
+    // every file, since a helper is often the only place importing one.
+    const sources = Object.values(files).join("\n");
+    for (let key in calliope.libraries) {
+      if (sources.includes(key)) {
+        files[key + ".py"] = calliope.libraries[key];
+      }
+    }
+    return files;
+  }
+
+  /**
+   * The modules that would have to be inlined to run on this board: the
+   * bundled libraries plus the user's own files. Anything else a program
+   * imports (microbit, calliope_mini, ...) is built into the firmware and
+   * needs nothing done to it.
+   */
+  private async inlinableModules(): Promise<Record<string, string>> {
+    const modules: Record<string, string> = { ...calliope.libraries };
+    for (const [fileName, source] of Object.entries(
+      await getWorkspaceFiles(),
+    )) {
+      if (fileName !== ENTRY_POINT && fileName.endsWith(".py")) {
+        modules[fileName.replace(/\.py$/, "")] = source;
+      }
+    }
+    return modules;
+  }
+
+  /** `from x import *` - the only form inlining can reproduce. */
+  private static readonly STAR_IMPORT =
+    /^\s*from\s+([A-Za-z_]\w*)\s+import\s+\*\s*$/;
+  /** `from x import a, b` / `import x` / `import x as y` - forms it cannot. */
+  private static readonly OTHER_IMPORT =
+    /^\s*(?:from\s+([A-Za-z_]\w*)\s+import\s+(?!\*)|import\s+([A-Za-z_][\w.]*))/;
+
+  /**
+   * Imports this board can't support. Inlining pastes a module's body in place
+   * of its import, so the names land in the global scope - which reproduces
+   * `from x import *` and nothing else. `import x` would need a real module
+   * object to hang `x.foo()` off, and there is no filesystem to put one in.
+   * @returns human-readable "line N: <statement>" entries, empty when fine
+   */
+  private static findUnsupportedImports(
+    code: string,
+    modules: Record<string, string>,
+  ): string[] {
+    const problems: string[] = [];
+    code.split("\n").forEach((line, index) => {
+      if (calliope.STAR_IMPORT.test(line)) {
+        return;
+      }
+      const match = line.match(calliope.OTHER_IMPORT);
+      if (!match) {
+        return;
+      }
+      // Only modules that would need inlining are a problem; firmware builtins
+      // are imported however the user likes.
+      const moduleName = (match[1] ?? match[2] ?? "").split(".")[0];
+      if (moduleName in modules) {
+        problems.push(`line ${index + 1}: ${line.trim()}`);
+      }
+    });
+    return problems;
+  }
+
+  /**
+   * Inlines every imported module into the code, since the board takes a
+   * single appended script and has no filesystem to import from. Also records
+   * how many lines each insertion added, so runtime error line numbers can be
+   * mapped back to what the user actually wrote (see parseOutput).
+   * @param code code to be exported for calliope
+   * @param modules module name -> source, from inlinableModules()
+   */
+  public addLibraries(code: string, modules: Record<string, string>): string {
     code = code.replace("calliopemini", "calliope_mini");
     let codeLines = ["from calliope_mini import uart\nuart.init()"].concat(
       code.split("\n"),
     );
     this.injectDict.push([0, 2]);
     for (let i = 1; i < codeLines.length; i++) {
-      for (let key in calliope.libraries) {
-        if (codeLines[i].includes(" " + key + " ")) {
-          codeLines[i] = calliope.libraries[key];
-          this.injectDict.push([
-            i,
-            (calliope.libraries[key].match(/\n/g) || "").length,
-          ]);
-          break;
-        }
+      const match = codeLines[i].match(calliope.STAR_IMPORT);
+      const source = match ? modules[match[1]] : undefined;
+      if (source !== undefined) {
+        codeLines[i] = source;
+        this.injectDict.push([i, (source.match(/\n/g) || "").length]);
       }
     }
     return codeLines.join("\n");

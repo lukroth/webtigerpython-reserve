@@ -3,50 +3,8 @@ import { postToParent, sendCodeEventToDatabase } from "@/utils";
 import { consoleStore } from "../Console/consoleStore";
 import { toolTipStore } from "./extensions/codeErrorTooltipStore";
 //@ts-ignore
-import { TPyParser } from "../../../lib/tpyparser/release/tigerpython-parser";
-
-let infiniteLoopRegex = /repeat *:/;
-let loopRegex = /repeat +(.*?) *:/;
-let loopRegexNoBlank = /repeat\((.*?)\) *:/;
-
-export function processCode(code: string) {
-  let processedCode = code;
-
-  // This is for repeat without argument
-  while (infiniteLoopRegex.test(processedCode)) {
-    processedCode = processedCode.replace(infiniteLoopRegex, "while True:");
-  }
-
-  // This is for repeat with argument e.g. repeat 5:
-  while (loopRegex.test(processedCode)) {
-    let instances = processedCode.match(loopRegex);
-    if (instances) {
-      let instance = instances[0];
-      let iterations = instance.match(loopRegex);
-      if (iterations?.length) {
-        processedCode = processedCode.replace(
-          loopRegex,
-          "for _ in range(int(" + iterations[1] + ")):",
-        );
-      }
-    }
-  }
-  // This is for repeat with argument if there is no space between repeat and the argument, the argument has to be in parenthesis in this case e.g. repeat(4):
-  while (loopRegexNoBlank.test(processedCode)) {
-    let instances = processedCode.match(loopRegexNoBlank);
-    if (instances) {
-      let instance = instances[0];
-      let iterations = instance.match(loopRegexNoBlank);
-      if (iterations?.length) {
-        processedCode = processedCode.replace(
-          loopRegexNoBlank,
-          "for _ in range(int(" + iterations[1] + ")):",
-        );
-      }
-    }
-  }
-  return processedCode;
-}
+import { TPyParser } from "@tigerpython/tpparser";
+import { codeStore } from "./codeStore";
 
 export function showTPyErr(code: string, TPyErr: any) {
   // show error as tooltip
@@ -54,6 +12,7 @@ export function showTPyErr(code: string, TPyErr: any) {
     line: parseInt(TPyErr.line) + 1,
     offset: TPyErr.offset,
     msg: TPyErr.msg,
+    filename: codeStore().currentOpenFile,
   };
   toolTipStore().showError(err);
   consoleStore().clearOutput();
@@ -96,20 +55,21 @@ export function TPcheckErrors(
   }
 }
 
-/**Checks code for Errors with the WTPParser and preprocesses code if needed.
- * Returns undefined if code contains errors
- * Safes current state of the code
- * Errors are displayed as tooltips
- * @param execFlags
- * @param code
- * @returns code / undefined
+/**
+ * Runs pre-execution checks before sending code to the worker.
+ * Persists code to sessionStorage, notifies any parent iframe, and runs
+ * the TigerPython syntax checker if configured.
+ * Note: TigerPython syntax transformation (e.g. repeat loops) is handled in runner.py.
+ * @param execFlags - Execution flags from getExecFlags
+ * @param code - Python source code to validate
+ * @returns The code string, or undefined if a syntax error was found
  */
 export function beforeExec(
   execFlags: Record<string, any>,
   code: string,
 ): undefined | string {
-  // safe current state of the code to sessionStorage
-  sessionStorage.setItem("code", code);
+  // "runCode" tracks the last-executed code (distinct from the editor's "code" key)
+  sessionStorage.setItem("runCode", code);
   postToParent("code", code);
   // check for errors with TigerPythonParser
   if (execFlags.errorOutput.includes("TigerPython")) {
@@ -118,9 +78,6 @@ export function beforeExec(
       return;
     }
   }
-  // Preprocess code
-  if (!execFlags.vanillaPython) {
-    code = processCode(code);
-  }
+  // Return code as-is; TigerPython syntax transformation is handled in Python (runner.py)
   return code;
 }

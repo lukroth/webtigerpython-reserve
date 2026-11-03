@@ -3,10 +3,18 @@ node_modules/
 /dist
 /dev-dist
 /coverage
+.venv
+.vite
 
 **/python_package.tar.gz
 **/available_assets.json
+src/ui/Infopage/thirdPartyLicenses.yaml
 __pycache__
+
+.emsdk/
+src/file_system/memfs/filefs.js
+src/file_system/memfs/.filefs-stamp
+public/memfs/filefs.wasm
 
 .dwtoken
 
@@ -17,6 +25,7 @@ __pycache__
 *.nix
 .envrc
 .direnv
+.vite
 
 # Log files
 npm-debug.log*
@@ -35,4 +44,9 @@ pnpm-debug.log*
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+out/
 .venv
+
+# pygame's examples, fetched at build time by scripts/build/build_package.py
+/src/python/pygame_examples/

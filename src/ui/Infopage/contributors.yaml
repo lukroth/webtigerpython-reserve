@@ -1,0 +1,42 @@
+# Derived from the git history of the main (develop) branch
+contributors:
+  - name: Clemens Bachmann
+    role: Project lead
+  - name: Justin Calle
+    role: UI, device support, Python runtime, localisation
+  - name: Mauro Vogel
+    role: File system, Git and OneDrive integration
+  - name: Josh Anderegg
+    role: Oxocard IoT integration
+  - name: Heiko Ho
+    role: E2E tests, micro:bit robot simulation
+  - name: Joel Lindegger
+    role: Pygame bridge, audio/DOM event bridges
+  - name: Daniel Barot
+    role: Music library (MIDI, jythonmusic), turtle graphics
+  - name: Julia Bogdan
+    role: Turtle graphics prototype
+  - name: Theo Stijve
+    role: Debugger prototype
+  - name: Kai Zürcher
+    role: robot simulation prototype
+  - name: Selin Barash
+    role: SQLite database visualization
+  - name: Mark Csurgay
+    role: GPanel
+  - name: Alexandra Maximova
+    role: Translations, micro:bit library updates
+  - name: Gianluca Danieletto
+    role: micro:bit device libraries
+  - name: Andreas Aeberli
+    role: Initial game grid / Pixi canvas prototype
+  - name: Natasha Savic
+    role: Jython Music
+  - name: Cédric Donner
+    role: Advisor
+
+minorContributors:
+  - Matthias Gabathuler
+  - Nils Benz
+  - Annika Vielsack
+  - Beat Jäckle

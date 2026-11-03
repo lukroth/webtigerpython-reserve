@@ -1,5 +1,5 @@
 <template>
-  <v-card class="d-flex flex-column h-100" min-height="250">
+  <v-card class="d-flex flex-column h-100" min-height="250" min-width="200">
     <router-view v-slot="{ Component, route }">
       <div>
         <TutorialBreadcrumbs

@@ -1,11 +1,11 @@
-import { ref } from "vue";
-import { defineStore } from "pinia";
-import Phaser from "phaser";
-import saveAs from "file-saver";
 import { alertStore } from "@/ui/Alerts/alertStore";
-import { RoboticsSceneInterface } from "./RoboticsSceneInterface";
-import StartGame from "../phaserGameConfig";
+import saveAs from "file-saver";
 import LZString from "lz-string";
+import Phaser from "phaser";
+import { defineStore } from "pinia";
+import { ref } from "vue";
+import StartGame from "../phaserGameConfig";
+import { RoboticsSceneInterface } from "./RoboticsSceneInterface";
 /**
  * stores state of environement editor in session storage
  * also includes functions to save and load evironements from and to JSON files
@@ -13,7 +13,7 @@ import LZString from "lz-string";
 export const simulatorLevelStore = defineStore("simulatorLevelStore", () => {
   const game = ref<Phaser.Game | null>(null);
 
-  const playgroundSize = ref({ width: 2000, height: 2000 });
+  const playgroundSize = ref({ width: 1000, height: 1000 });
   function getPlaygroundSize() {
     return playgroundSize.value;
   }
@@ -33,8 +33,11 @@ export const simulatorLevelStore = defineStore("simulatorLevelStore", () => {
   function reloadGame() {
     if (game.value) {
       game.value.destroy(true);
+      game.value = null;
     }
-    game.value = StartGame("game-container");
+    if (document.getElementById("game-container")) {
+      game.value = StartGame("game-container");
+    }
   }
 
   function deleteLocalPlayground() {
@@ -506,7 +509,7 @@ export const simulatorLevelStore = defineStore("simulatorLevelStore", () => {
     } catch (error) {
       //if invalid .json file load default evironement
       startBoxObject.value = { x: -1, y: -1, r: 0 };
-      playgroundSize.value = { height: 2000, width: 2000 };
+      playgroundSize.value = { height: 1000, width: 1000 };
       drawnObjects.value = new Array<{ x: number; y: number }>();
       smallDrawnObjects.value = new Array<{ x: number; y: number }>();
       bigDrawnObjects.value = new Array<{ x: number; y: number }>();
@@ -531,7 +534,13 @@ export const simulatorLevelStore = defineStore("simulatorLevelStore", () => {
     }
   }
 
+  /**
+   * true if a playground was loaded from the URL
+   */
+  const playgroundFromURL = ref(false);
+
   function URLToPlayground(playground: any) {
+    playgroundFromURL.value = true;
     const result: Record<string, any[]> = {};
     if (playground.Drawnobjects) {
       result.Drawnobjects = playground.Drawnobjects.map((object: any) => ({
@@ -613,5 +622,6 @@ export const simulatorLevelStore = defineStore("simulatorLevelStore", () => {
     updateData,
     setPlaygroundSize,
     URLToPlayground,
+    playgroundFromURL,
   };
 });

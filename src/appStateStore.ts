@@ -1,23 +1,20 @@
 import { defineStore } from "pinia";
 import { nextTick } from "process";
-import {
-  computed,
-  ComputedRef,
-  ref,
-  Ref,
-  watch,
-  WritableComputedRef,
-} from "vue";
+import { computed, ComputedRef, ref, Ref, watch } from "vue";
 import { useTheme } from "vuetify";
 import { deviceStore } from "./devices/deviceStore";
+import { createFileWorker } from "./file_system/fileWorkerClient";
 import { i18n } from "./localisation/index";
+import { pyodideStore } from "./pyodide/pyodideStore";
 import { simulatorLevelStore } from "./ui/CanvasTabs/roboticsSimulator/game/scenes/simulatorLevelStore";
+import { debuggerStore } from "./ui/Console/Debugger/debuggerStore";
 import { loadDocs } from "./ui/Tutorials/TutorialRouter";
 import {
   checkValidityConfigEntry,
   checkValidityConfigLayout,
   dispatchResize,
   exportCodeConfigLink,
+  isSafeExamBrowser,
   postToParent,
   WebEduPyLink,
 } from "./utils";
@@ -42,6 +39,24 @@ export const appStateStore = defineStore("appStateStore", () => {
 
   const infoPageOpen: Ref<boolean> = ref(false);
   const canvasInLayout = ref(true);
+
+  const fsReady = ref(false);
+
+  /**
+   * Prepares the shared file system: the file worker plus its Pyodide-side
+   * mount. Safe to call unconditionally and any number of times -
+   * createFileWorker()/pyodideInitFS() are both idempotent, and
+   * pyodideInitFS() is safe before Pyodide has even started loading (it
+   * retries every 50ms until execState is "idle").
+   *
+   * This used to be enableMultiFile(), guarding a "multi-file mode" the user
+   * could leave again. That mode no longer exists - the workspace is always a
+   * file system, of one file or many - so all that is left is the setup.
+   */
+  function initFileSystem(): void {
+    createFileWorker();
+    pyodideStore().pyodideInitFS();
+  }
 
   /**
    * The analyticsConsent keeps track of the consent of the user to use analytics. It is set to unknown by default, and can be set to accepted or denied.
@@ -121,6 +136,10 @@ export const appStateStore = defineStore("appStateStore", () => {
       theme.global.name.value = darkModeRef.value ? "DarkTheme" : "LightTheme";
 
       localStorage.setItem("darkMode", String(darkModeRef.value));
+
+      // Dispatch custom event for same-tab dark mode changes
+      window.dispatchEvent(new Event("darkModeChanged"));
+
       dispatchResize();
     },
   });
@@ -154,8 +173,32 @@ export const appStateStore = defineStore("appStateStore", () => {
   }
   const hideTopBar = ref(false);
 
-  // sizes of the different windows in the UI
-  const tutorialSize = ref(0);
+  // handle Size of Tutorial Pane
+  const tutorialSizeRef = ref(0);
+  if (sessionStorage.getItem("tutorialSize")) {
+    tutorialSizeRef.value = Number(sessionStorage.getItem("tutorialSize"));
+  }
+  const tutorialSize = computed({
+    get: () => tutorialSizeRef.value,
+    set: (val: number) => {
+      tutorialSizeRef.value = val;
+      sessionStorage.setItem("tutorialSize", JSON.stringify(val));
+    },
+  });
+
+  // Handle Size of File System Pane
+  const filesystemSizeRef = ref(0);
+  if (sessionStorage.getItem("filesystemSize")) {
+    filesystemSizeRef.value = Number(sessionStorage.getItem("filesystemSize"));
+    console.log(filesystemSizeRef.value);
+  }
+  const filesystemSize = computed({
+    get: () => filesystemSizeRef.value,
+    set: (val: number) => {
+      filesystemSizeRef.value = val;
+      sessionStorage.setItem("filesystemSize", JSON.stringify(val));
+    },
+  });
 
   const voiceMode = ref(false);
   const voiceRate = ref(50);
@@ -171,23 +214,6 @@ export const appStateStore = defineStore("appStateStore", () => {
 
   if (sessionStorage.getItem("debugMode")) {
     debugModeRef.value = sessionStorage.getItem("debugMode") == "true";
-  }
-
-  const breakpointsRef: Ref<number[]> = ref([]);
-  const breakpoints: WritableComputedRef<number[]> = computed({
-    get: () => breakpointsRef.value,
-    set: (val) => {
-      breakpointsRef.value = val;
-      sessionStorage.setItem(
-        "breakpoints",
-        JSON.stringify(breakpointsRef.value),
-      );
-    },
-  });
-  if (sessionStorage.getItem("breakpoints")) {
-    breakpointsRef.value = JSON.parse(
-      sessionStorage.getItem("breakpoints") || "",
-    ) as number[];
   }
 
   const userTagRef: Ref<string | null> = ref(null);
@@ -221,9 +247,34 @@ export const appStateStore = defineStore("appStateStore", () => {
   const devToolsOpen = ref(false);
 
   /**
-   *
+   * Show the untruncated Python traceback instead of the friendly, shortened
+   * one. A debugging aid, deliberately separate from experimental features.
    */
   const showFullTraceback = ref(false);
+
+  /**
+   * True when the page is running inside Safe Exam Browser. Read once: SEB
+   * identifies itself from the first load and cannot be entered or left
+   * without a new page.
+   */
+  const safeExamBrowser = ref(isSafeExamBrowser());
+
+  /**
+   * Reveal features that are not ready for general use yet. There is no switch
+   * for this in the UI - turn it on from the browser console with
+   * experimental(). Backed by sessionStorage, so it survives a reload but
+   * stays confined to the tab it was enabled in.
+   */
+  const showExperimentalFeaturesRef = ref(
+    sessionStorage.getItem("showExperimentalFeatures") == "true",
+  );
+  const showExperimentalFeatures = computed({
+    get: () => showExperimentalFeaturesRef.value,
+    set: (val: boolean) => {
+      showExperimentalFeaturesRef.value = val;
+      sessionStorage.setItem("showExperimentalFeatures", String(val));
+    },
+  });
 
   /**
    *
@@ -247,7 +298,7 @@ export const appStateStore = defineStore("appStateStore", () => {
           hideTopBar.value = value == "true" || value === true;
           break;
         case "device":
-          checkValidityConfigEntry(value, deviceStore().devices, key);
+          checkValidityConfigEntry(value, deviceStore().availableDevices, key);
           deviceStore().updateDevice(value);
           break;
         case "playground":
@@ -275,6 +326,9 @@ export const appStateStore = defineStore("appStateStore", () => {
         case "tutorial_size":
           tutorialSize.value = value;
           break;
+        case "file_system_size":
+          filesystemSize.value = value;
+          break;
         case "vanilla_python":
           checkValidityConfigEntry(value, ["true", "false", true, false], key);
           vanillaPython.value = value == "true" || value === true;
@@ -294,11 +348,8 @@ export const appStateStore = defineStore("appStateStore", () => {
           debugMode.value = value == "true" || value === true;
           break;
         case "breakpoints":
-          if (Array.isArray(value)) {
-            breakpoints.value = value.map(Number);
-          } else {
-            console.error("Breakpoints has to be of type Array<number>");
-          }
+          // for legacy links
+          debuggerStore().breakpoints = value as Record<string, number[]>;
           break;
         case "tag":
           userTag.value = value;
@@ -328,7 +379,7 @@ export const appStateStore = defineStore("appStateStore", () => {
     config.tutorial_size = tutorialSize.value;
     config.debug_mode = debugMode.value;
     config.vanilla_python = vanillaPython.value;
-    config.breakpoints = breakpoints.value;
+    config.breakpoints = JSON.stringify(debuggerStore().breakpoints.value);
     config.playground = simulatorLevelStore().playgroundToURL();
     return config;
   }
@@ -364,13 +415,18 @@ export const appStateStore = defineStore("appStateStore", () => {
     analyticsConsent,
     optionsDrawer,
     execState,
+    initFileSystem,
     errorOutput,
     errorOutputList,
     updateErrorOutput,
     tigerPythonParserToggle,
     darkMode,
     tutorialSize,
+    filesystemSize,
+    fsReady,
     showFullTraceback,
+    showExperimentalFeatures,
+    safeExamBrowser,
     theme,
     infoPageOpen,
     setConfig,
@@ -382,7 +438,6 @@ export const appStateStore = defineStore("appStateStore", () => {
     canvasInLayout,
     vanillaPython,
     debugMode,
-    breakpoints,
     advancedSettingsOpen,
     devToolsOpen,
     voiceMode,

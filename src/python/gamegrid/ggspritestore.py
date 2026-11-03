@@ -13,6 +13,7 @@ from .gginteractionarea import GGInteractionArea
 from .ggcollisionarea import CollisionType
 from .gginteractionarea import InteractionType
 from .ggtypechecking import register_type
+from .ggassets import resolve_asset_path
 
 """
 A resource manager for sprites in the game. The sprite is identified via
@@ -68,7 +69,7 @@ class GGSpriteStore:
         if spriteImage is not None:
             sourceImage = spriteImage
         else:
-            sourceImage = pygame.image.load(imagePath)
+            sourceImage = pygame.image.load(resolve_asset_path(imagePath))
             if sourceImage is None:
                 raise Exception("Error while loading sprite image\n" + imagePath
                                 + "\nApplication will terminate.")
