@@ -3,6 +3,9 @@ Version 1.9.1
 - HOTFIX: Packages are installed on demand, GPanel runs and the debugger works again when the app is embedded in an iframe
 - HOTFIX: The publish job no longer commits the Electron installers to the mirror
 - HOTFIX: Old share links (#?code=...) open the shared program again instead of a garbled or empty one
+- HOTFIX: A program can be run again after an error raised inside a library like Pillow, instead of failing with "Python Execution Failed" in WebEduPy
+- HOTFIX: With load_python=false, pressing run waits until Python is fully loaded and then runs the program, instead of failing with "Python not loaded yet"
+- HOTFIX: In Firefox, connecting the shared file system no longer hangs forever now and then, which left the program unable to run until the page was reloaded
 
 Version 1.9.0
 

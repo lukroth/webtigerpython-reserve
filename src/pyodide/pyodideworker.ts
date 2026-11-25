@@ -159,6 +159,13 @@ async function initFSWorker() {
   const start = Date.now();
 
   const proxy = await fileWorkerProxyPromise;
+  // Firefox can hold back the first message on a freshly transferred port
+  // until this worker's event loop runs again, so a blocking .syncify() call
+  // right away waits forever. Awaiting the proxy call directly (no .syncify())
+  // goes through Synclink's plain async round trip instead, letting the port
+  // settle first. (In the non-isolated sync-message fallback this is already
+  // a blocking XHR either way, so it's just one harmless extra round trip there.)
+  await proxy.lstatPath("");
   await reloader.withPyodide(async (pyodide: PyodideInterface) => {
     if (!sharedFsMounted) {
       console.log("[initFSWorker] Mounting shared filesystem...");
@@ -227,22 +234,18 @@ const runCode = pyodideExpose(async function runCode(
 
     // Load packages required by user code (scans all workspace files to catch imports in user modules)
     const pkgStart = Date.now();
+    const codeToScan = replaceTPloops(allCodeToScan);
     const pyodidepy = pyodide.pyimport("pyodide");
-    const imports: string[] = pyodidepy.code
-      .find_imports(replaceTPloops(allCodeToScan))
-      .copy();
-    // if pygame is in imports, the community edition should be imported
-    const imports_load = imports.map((i) => {
-      if (i === "pygame") return "pygame-ce";
-      if (i === "PIL") return "pillow";
-      return i;
-    });
-    for (const importEl of imports_load) {
-      try {
-        await pyodide.loadPackage(importEl);
-      } catch {
-        console.debug(importEl, " not part of Pyodide Package");
-      }
+    const imports: string[] = pyodidepy.code.find_imports(codeToScan).copy();
+    // Maps import names to package names (sklearn -> scikit-learn)
+    try {
+      await pyodide.loadPackagesFromImports(codeToScan, {
+        checkIntegrity: false,
+        messageCallback: () => {},
+        errorCallback: (msg: string) => console.warn("[runCode]", msg),
+      });
+    } catch (e) {
+      console.warn("[runCode] Loading packages failed:", e);
     }
     flags.imports = imports;
     console.log(`[runCode] Packages loaded in ${Date.now() - pkgStart} ms`);

@@ -37,6 +37,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
   // Text output that is loaded and displayed in the UI
 
   let pyodideWorker: Worker;
+  let sharedFsMounted = false;
   let taskClient: SyncClient;
   let taskClientRef = ref();
   let comlinkWrapper: Comlink.Remote<any>;
@@ -52,6 +53,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
     pyodideWorker = new Worker(new URL("./pyodideworker.ts", import.meta.url), {
       type: "module",
     });
+    sharedFsMounted = false;
 
     taskClient = new PyodideClient(() => pyodideWorker, channel);
     taskClientRef.value = taskClient;
@@ -88,6 +90,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
       execState.value = "init";
     }
     pyodideInitQueueHelper()
+      .then(() => mountSharedFS())
       .then(() => {
         postToParent("pythonReady");
         execState.value = "idle";
@@ -109,6 +112,7 @@ export const pyodideStore = defineStore("pyodideStore", () => {
 
   function pyodideInitFS() {
     const { execState } = storeToRefs(appStateStore());
+    if (sharedFsMounted) return;
     if (execState.value != "idle") {
       // if state not currently "idle" because initialisation is still taking place or
       // code is running, try again after 50 ms
@@ -119,11 +123,15 @@ export const pyodideStore = defineStore("pyodideStore", () => {
     }
     execState.value = "init";
 
-    connectSharedFileWorker()
-      .then(() => comlinkWrapper.initFSWorker())
-      .finally(() => {
-        execState.value = "idle";
-      });
+    mountSharedFS().finally(() => {
+      execState.value = "idle";
+    });
+  }
+
+  async function mountSharedFS() {
+    await connectSharedFileWorker();
+    await comlinkWrapper.initFSWorker();
+    sharedFsMounted = true;
   }
 
   /**

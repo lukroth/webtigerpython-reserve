@@ -15,8 +15,9 @@ from TigerPython import (addTPInputFunctions, addTPListFunctions,
                          addTPTypeChecks)
 from TigerPythonJs import replaceTPloops
 from .async_parser import Asyncifier, request_stop, reset_stop
-from .overrides import (patch_bytesio, patch_matplotlib, patch_pil,
-                        patch_pygame, patch_pygame_example, patch_sqlite3,
+from .overrides import (clean_raise_template, patch_bytesio,
+                        patch_matplotlib, patch_pil, patch_pygame,
+                        patch_pygame_example, patch_sqlite3,
                         pygame_example_list)
 from friendly_traceback.core import FriendlyTraceback
 import micropip
@@ -280,9 +281,12 @@ class WTPRunner(PyodideRunner):
             size, _mtime, lines, fullname = entry
             linecache.cache[self.filename] = (size, None, lines, fullname)
 
-        fr = FriendlyTraceback(type(exc), exc, exc.__traceback__)
-        fr.assign_generic()
-        fr.assign_cause()
+        try:
+            fr = FriendlyTraceback(type(exc), exc, exc.__traceback__)
+            fr.assign_generic()
+            fr.assign_cause()
+        finally:
+            clean_raise_template()
         # Translate properties to FriendlyError interface
         tb = fr.info.get("simulated_python_traceback", "")
         info = fr.info.get("generic", "")

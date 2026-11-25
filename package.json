@@ -44,7 +44,7 @@
     "@pixi/gif": "^3.0.1",
     "@tigerpython/codemirror-lang-tigerpython": "^1.0.0",
     "@tigerpython/robotics-libraries": "^1.4.2",
-    "@tigerpython/tpparser": "^1.1.4",
+    "@tigerpython/tpparser": "^1.2.4",
     "@tigerpython/turtle-renderer": "git+https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-turtle.git",
     "@tonejs/midi": "^2.0.28",
     "@vue-flow/background": "^1.3.1",

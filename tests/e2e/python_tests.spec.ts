@@ -23,6 +23,18 @@ print(np.ones(3))`,
     output: `[1. 1. 1.]`,
   },
   {
+    // The import name differs from the package name (scikit-learn), which
+    // once made the package silently fail to load. Uses a dataset bundled
+    // with sklearn - the fetch_* ones download from the internet.
+    name: "sklearn_test",
+    program: `from sklearn.datasets import load_iris
+from sklearn.neighbors import KNeighborsClassifier
+X, y = load_iris(return_X_y=True)
+model = KNeighborsClassifier(n_neighbors=1).fit(X, y)
+print(len(X), model.score(X, y))`,
+    output: `150 1.0`,
+  },
+  {
     name: "error_test1",
     program: `i = 1
 i[1]`,
@@ -177,5 +189,34 @@ print(type(x), type(y), type(z))
 4 4.5 test
 <class 'str'> <class 'str'> <class 'str'>
 `);
+  });
+
+  test("run_after_error_inside_library_vanilla", async ({ page }) => {
+    await WTPpage.goto("/?vanilla_python=true");
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`
+import PIL.Image as img
+bild = img.new("RGB", (10, 10))
+bild.putpixel((10, 0), (1, 2, 3))
+`);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await WTPpage.checkOutputContains("IndexError: image index out of range");
+    await WTPpage.updateEditorContent(`print("still works")`);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await WTPpage.checkOutput("still works");
+  });
+
+  test("run_with_load_python_false", async ({ page }) => {
+    await WTPpage.goto("/?load_python=false");
+    await WTPpage.updateEditorContent(`print("loaded on run")`);
+    await WTPpage.runCode();
+    await WTPpage.checkOutputContains("loaded on run", { timeout: 120000 });
+    await WTPpage.execDone();
+    await WTPpage.updateEditorContent(`print("second run")`);
+    await WTPpage.runCode();
+    await WTPpage.execDone();
+    await WTPpage.checkOutput("second run");
   });
 });

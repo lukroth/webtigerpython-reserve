@@ -49,11 +49,15 @@ async function main() {
   const filesToDownload = [
     ...new Set(
       Object.values(packageIndex)
-        .map((pkg) => pkg?.file_name)
+        // Shared libraries (libopenblas for scipy, ...) ship as .zip
+        .filter(
+          (pkg) =>
+            pkg?.file_name?.endsWith(".whl") ||
+            pkg?.package_type === "shared_library",
+        )
+        .map((pkg) => pkg.file_name)
         .filter(
           (filename) =>
-            Boolean(filename) &&
-            filename.endsWith(".whl") &&
             !BLACKLIST.some((blacklisted) =>
               filename.startsWith(`${blacklisted}-`),
             ),

@@ -5,6 +5,7 @@ callbacks or read runner flags.
 """
 from __future__ import annotations
 
+import ast
 import atexit
 import io
 import os
@@ -42,6 +43,21 @@ def patch_matplotlib(runner: "WTPRunner") -> None:
         runner._matplotlib_patched = True
     except ModuleNotFoundError:
         pass
+
+def clean_raise_template() -> None:
+    """
+    executing (used by friendly_traceback) tags the nodes of every file it
+    inspects with .parent, including the shared ast.Load singleton. That ties
+    Pyodide's raise template to the whole tree of e.g. PIL/Image.py, so the next
+    eval_code fails copying it with a RecursionError.
+    """
+    from _pyodide import _base
+    template = getattr(_base, "_raise_template_ast", None)
+    if template is None:
+        return
+    for node in ast.walk(template):
+        for name in set(vars(node)) - set(node._fields) - set(node._attributes):
+            delattr(node, name)
 
 def patch_pil(runner: "WTPRunner") -> None:
     if runner._pil_patched:
