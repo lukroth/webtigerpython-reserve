@@ -3,7 +3,16 @@ import { test } from 'node:test';
 import { HEADERS, reserveInfo, wranglerConfig } from '../../scripts/build-version.mjs';
 import { compare, fetchLatest } from '../../scripts/eth-check.mjs';
 import { constraintsFromDistInfos } from '../../scripts/python-constraints.mjs';
-import { buildName, hostname, loadVersions, parseVersions, slug, workerName } from '../../scripts/versions.mjs';
+import {
+  buildName,
+  ethVersion,
+  hostname,
+  loadVersions,
+  parseVersions,
+  slug,
+  variant,
+  workerName,
+} from '../../scripts/versions.mjs';
 
 const COMMIT = 'b537b7b4d7859289933917d1678f1eb646572d18';
 const OTHER = '01d849d0000000000000000000000000000000aa';
@@ -14,12 +23,24 @@ test('versions.json selbst ist gültig', () => {
 
 test('parseVersions weist ab, was zu einer falschen Adresse führte', () => {
   const ok = { version: '1.9.1', ethCommit: COMMIT, branch: 'version/1.9.1' };
-  assert.deepEqual(parseVersions({ versions: [ok] }), [ok]);
+  assert.deepEqual(parseVersions({ versions: [ok] }), [{ ...ok, ethVersion: '1.9.1', variant: null }]);
   assert.throws(() => parseVersions({ versions: [] }), /leer/);
   assert.throws(() => parseVersions({ versions: [{ ...ok, version: 'v1.9.1' }] }), /x\.y\.z/);
   assert.throws(() => parseVersions({ versions: [{ ...ok, ethCommit: 'b537b7b' }] }), /voller Commit/);
   assert.throws(() => parseVersions({ versions: [{ ...ok, branch: 'main' }] }), /Branch/);
   assert.throws(() => parseVersions({ versions: [ok, ok] }), /doppelt/);
+  assert.throws(() => parseVersions({ versions: [{ ...ok, version: '1.9.1-Plus', branch: 'version/1.9.1-Plus' }] }), /x\.y\.z/);
+});
+
+test('eine Variante: eigener Branch, Pakete und ETH-Commit ihrer Version', () => {
+  const base = { version: '1.9.1', ethCommit: COMMIT, branch: 'version/1.9.1' };
+  const plus = { version: '1.9.1-plus', ethCommit: COMMIT, branch: 'version/1.9.1-plus' };
+  assert.deepEqual(parseVersions({ versions: [base, plus] })[1], { ...plus, ethVersion: '1.9.1', variant: 'plus' });
+  assert.throws(() => parseVersions({ versions: [base, { ...plus, branch: 'version/1.9.1' }] }), /Branch/);
+  assert.throws(() => parseVersions({ versions: [base, { ...plus, ethCommit: OTHER }] }), /anderen ETH-Commit/);
+  assert.equal(ethVersion('1.10.0-plus'), '1.10.0');
+  assert.equal(variant('1.10.0-plus'), 'plus');
+  assert.equal(variant('1.10.0'), null);
 });
 
 test('Adressen und Namen', () => {
@@ -27,6 +48,8 @@ test('Adressen und Namen', () => {
   assert.equal(buildName('wep', '1.10.0'), 'wep-1-10-0');
   assert.equal(hostname('wtp', '1.9.1'), 'wtp-1-9-1.tech-exam.ch');
   assert.equal(workerName('wtp', '1.9.1'), 'reserve-wtp-1-9-1');
+  assert.equal(hostname('wtp', '1.9.1-plus'), 'wtp-1-9-1-plus.tech-exam.ch');
+  assert.equal(workerName('wep', '1.9.1-plus'), 'reserve-wep-1-9-1-plus');
   assert.throws(() => buildName('tj', '1.9.1'), /Umgebung/);
   assert.throws(() => slug('1.9'), /Keine Version/);
 });
@@ -52,8 +75,13 @@ test('die Kopfzeilen der Isolation gelten für alle Pfade', () => {
 });
 
 test('reserve.json nennt Stand und Quelle', () => {
-  const info = reserveInfo('wep', { version: '1.9.1', ethCommit: COMMIT, branch: 'version/1.9.1' }, OTHER);
-  assert.equal(info.source, 'https://github.com/lukroth/webtigerpython-reserve/tree/version/1.9.1');
+  const entry = parseVersions({
+    versions: [{ version: '1.9.1-plus', ethCommit: COMMIT, branch: 'version/1.9.1-plus' }],
+  })[0];
+  const info = reserveInfo('wep', entry, OTHER);
+  assert.equal(info.source, 'https://github.com/lukroth/webtigerpython-reserve/tree/version/1.9.1-plus');
+  assert.equal(info.ethVersion, '1.9.1');
+  assert.equal(info.variant, 'plus');
   assert.equal(info.sourceCommit, OTHER);
 });
 
@@ -99,7 +127,10 @@ test('constraintsFromDistInfos: nur dist-info-Ordner, als pip-Constraints, sorti
 
 test('für jede Version sind die Python-Pakete festgehalten', async () => {
   const { existsSync } = await import('node:fs');
-  for (const { version } of loadVersions()) {
-    assert.ok(existsSync(new URL(`../../constraints/${version}.txt`, import.meta.url)), `constraints/${version}.txt fehlt`);
+  for (const { ethVersion } of loadVersions()) {
+    assert.ok(
+      existsSync(new URL(`../../constraints/${ethVersion}.txt`, import.meta.url)),
+      `constraints/${ethVersion}.txt fehlt`,
+    );
   }
 });

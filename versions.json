@@ -4,6 +4,11 @@
       "version": "1.9.1",
       "ethCommit": "b537b7b4d7859289933917d1678f1eb646572d18",
       "branch": "version/1.9.1"
+    },
+    {
+      "version": "1.9.1-plus",
+      "ethCommit": "b537b7b4d7859289933917d1678f1eb646572d18",
+      "branch": "version/1.9.1-plus"
     }
   ]
 }

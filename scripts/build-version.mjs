@@ -6,7 +6,8 @@
  *   out/wtp-1-9-1/site/          die Dateien, wie Cloudflare sie ausliefert
  *   out/wtp-1-9-1/wrangler.json  der Worker dazu (Name, Adresse)
  *
- * Aufruf: `node scripts/build-version.mjs 1.9.1 <ordner-mit-dem-stand>`
+ * Aufruf: `node scripts/build-version.mjs 1.9.1 <ordner-mit-dem-stand>` (oder
+ * `1.9.1-plus` für eine Variante, siehe `versions.mjs`)
  *
  * Der Ordner enthält den Branch `version/<version>` (ETH-Stand plus unsere
  * Änderungen); die CI legt ihn mit `git worktree add` an. Gebaut wird, wie die
@@ -60,6 +61,8 @@ export function reserveInfo(kind, entry, sourceCommit) {
   return {
     kind,
     version: entry.version,
+    ethVersion: entry.ethVersion,
+    variant: entry.variant,
     ethCommit: entry.ethCommit,
     sourceCommit,
     source: `https://github.com/lukroth/webtigerpython-reserve/tree/${entry.branch}`,
@@ -105,8 +108,10 @@ function main() {
   // Die Python-Pakete auf dem Stand der ETH-Instanz (siehe
   // `python-constraints.mjs`). Nur für den Build: Die Werkzeuge der ETH im
   // venv (`requirements.txt`) halten eigene, andere Versionen fest.
-  const constraints = join(ROOT, 'constraints', `${version}.txt`);
-  if (!existsSync(constraints)) throw new Error(`${constraints} fehlt: node scripts/python-constraints.mjs ${version}`);
+  // Eine Variante (`1.9.1-plus`) nimmt die Pakete ihres ETH-Stands.
+  const constraints = join(ROOT, 'constraints', `${entry.ethVersion}.txt`);
+  if (!existsSync(constraints))
+    throw new Error(`${constraints} fehlt: node scripts/python-constraints.mjs ${entry.ethVersion}`);
   // Das Paket nie aus einem früheren Lauf übernehmen: `build_package.py`
   // installiert nur, was darin noch fehlt.
   rmSync(join(checkout, 'src', 'python', 'python_package.tar.gz'), { force: true });

@@ -16,6 +16,16 @@ dazukommt:
 | Version | WebTigerPython | WebEduPy |
 | --- | --- | --- |
 | 1.9.1 | https://wtp-1-9-1.tech-exam.ch | https://wep-1-9-1.tech-exam.ch |
+| 1.9.1-plus | https://wtp-1-9-1-plus.tech-exam.ch | https://wep-1-9-1-plus.tech-exam.ch |
+
+**Variante «plus»**: der ETH-Stand derselben Version mit Zusätzen, die es bei
+der ETH (noch) nicht gibt. Heute: Der Robotik-Simulator versteht
+`from mbrobotmot import *` (Motoren einzeln mit `motL.rotate(speed)` /
+`motR.rotate(speed)`, `setLED`, `delay`, `getDistance`, `irLeft`/`irRight`,
+`ledLeft`/`ledRight`), wie der echte Maqueen Lite. Die Zusätze sind so
+geschrieben, dass die ETH sie übernehmen kann (Branch
+`eth-mr/mbrobotmot-simulator`, ein Commit über dem ETH-Stand); übernimmt sie
+einen, fällt er hier mit der nächsten Version weg.
 
 Welche Versionen es gibt, steht in [`versions.json`](versions.json); unter
 `/reserve.json` sagt jede Instanz, welcher Stand bei ihr läuft.
@@ -32,7 +42,8 @@ liefert die Reserve selbst aus.
   [MPL 2.0](https://www.mozilla.org/MPL/2.0/). Quellen:
   [gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core),
   hier unverändert im Branch `eth`. Unsere Änderungen stehen je Version im
-  Branch `version/<x.y.z>` als eigene Commits über dem ETH-Stand: Die Logos
+  Branch `version/<x.y.z>` (die Variante in `version/<x.y.z>-plus`) als
+  eigene Commits über dem ETH-Stand: Die Logos
   der ETH und ihrer Partner sind entfernt (die MPL gewährt keine
   Markenrechte), dafür steht ein Herkunftshinweis mit Link hierher.
 - **micro:bit-Simulator**: © Damien P. George, Micro:bit Educational
