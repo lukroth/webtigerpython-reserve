@@ -118,8 +118,8 @@ for (const build of BUILDS) {
       });
     }
 
-    if (kind === 'wtp' && build.endsWith('-plus')) {
-      // Der Zusatz der Variante: Bei der ETH scheitert schon der Import im
+    if (kind === 'wtp' && !build.endsWith('-eth')) {
+      // Unsere Ergänzung, nicht in `-eth`: Bei der ETH scheitert schon der Import im
       // Simulator (Branch `eth-mr/mbrobotmot-simulator`). Geprüft wird, was der
       // Simulator vom Programm zu hören bekommt — dieselben Nachrichten, mit
       // denen er bei `mbrobot` Motoren und LEDs schaltet.
