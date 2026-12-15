@@ -1,0 +1,16 @@
+# Python-Pakete von WebTigerPython 1.9.1, abgelesen am 2026-12-15
+# aus https://webtigerpython.ethz.ch/assets/python_package.tar-BeOf89M5.gz (scripts/python-constraints.mjs).
+asttokens==3.0.2
+asyncio==4.0.0
+colour==0.1.5
+executing==2.3.0
+friendly_traceback==0.7.61
+libcst==1.8.2
+mido==1.3.3
+packaging==26.4
+pure_eval==0.2.4
+python_runner==0.6.1
+pyyaml==6.0.4
+regex==2026.11.24
+six==1.17.0
+stack_data==0.6.3

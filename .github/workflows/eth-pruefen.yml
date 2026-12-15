@@ -1,0 +1,111 @@
+name: Neue Version der ETH?
+
+# Täglich: Hat die ETH einen neuen Stand von WebTigerPython veröffentlicht?
+# (scripts/eth-check.mjs, deterministisch, ohne KI.) Wenn ja:
+#
+# 1. den Stand unverändert in den Branch `eth` holen,
+# 2. ein Issue eröffnen — GitHub schickt dem Besitzer des Repos dazu eine Mail,
+# 3. die geplante Aufgabe in Claude Code anstossen, die die Version als PR baut.
+#
+# Für denselben Commit gibt es nur ein Issue und nur einen Anstoss: Steht das
+# Issue schon, passiert nichts mehr, bis der PR die Version in versions.json
+# einträgt.
+#
+# Der Heartbeat bei Better Stack meldet, wenn dieser Zeitplan ausbleibt:
+# GitHub schaltet Zeitpläne nach 60 Tagen ohne Bewegung im Repo still ab.
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: eth-pruefen
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - id: eth
+        run: node scripts/eth-check.mjs
+
+      - name: Stand der ETH in den Branch eth
+        if: steps.eth.outputs.neu == 'true'
+        env:
+          COMMIT: ${{ steps.eth.outputs.commit }}
+        run: |
+          git fetch --no-tags https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core.git main
+          test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
+          git push origin "$COMMIT:refs/heads/eth"
+
+      - id: issue
+        name: Issue (Mail an den Besitzer)
+        if: steps.eth.outputs.neu == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.eth.outputs.commit }}
+          VERSION: ${{ steps.eth.outputs.version }}
+          ART: ${{ steps.eth.outputs.art }}
+          TITEL: ${{ steps.eth.outputs.titel }}
+        run: |
+          kurz="${COMMIT:0:7}"
+          if [ -n "$(gh issue list --state all --search "$kurz in:title" --json number --jq '.[].number')" ]; then
+            echo "Issue für $kurz besteht schon."
+            echo "neu=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$ART" = "neuer-stand" ]; then was="Neuer Stand von v$VERSION"; else was="Neue Version der ETH: v$VERSION"; fi
+          {
+            echo "Die ETH hat einen neuen Stand von WebTigerPython veröffentlicht."
+            echo
+            echo "- Version: \`$VERSION\`"
+            echo "- Commit: \`$COMMIT\` (jetzt im Branch \`eth\`)"
+            echo "- Titel bei der ETH: $TITEL"
+            echo "- Änderungen: [ChangeLog.md](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core/-/blob/$COMMIT/ChangeLog.md)"
+            echo
+            echo "Claude baut die Version als PR und verlinkt ihn hier. Nach dem Merge läuft sie unter"
+            echo "\`wtp-${VERSION//./-}.tech-exam.ch\` und \`wep-${VERSION//./-}.tech-exam.ch\`."
+          } > issue.md
+          gh issue create --title "$was ($kurz)" --body-file issue.md
+          echo "neu=true" >> "$GITHUB_OUTPUT"
+
+      - name: Claude anstossen
+        if: steps.issue.outputs.neu == 'true'
+        env:
+          FIRE_URL: ${{ secrets.CLAUDE_ROUTINE_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.CLAUDE_ROUTINE_TOKEN }}
+          COMMIT: ${{ steps.eth.outputs.commit }}
+          VERSION: ${{ steps.eth.outputs.version }}
+        run: |
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "::warning title=Claude nicht angestossen::CLAUDE_ROUTINE_FIRE_URL und CLAUDE_ROUTINE_TOKEN fehlen. Das Issue ist da; die Version muss von Hand gebaut werden."
+            exit 0
+          fi
+          # Nur Version und Commit, beide oben geprüft (x.y.z, 40 Hex-Zeichen).
+          text=$(printf 'Neuer Stand der ETH: Version %s, Commit %s, Repo %s.' "$VERSION" "$COMMIT" "$GITHUB_REPOSITORY")
+          curl -sS --fail-with-body -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            --data "$(jq -n --arg text "$text" '{text: $text}')"
+
+      - name: Heartbeat
+        if: always()
+        env:
+          HEARTBEAT: ${{ secrets.ETH_CHECK_HEARTBEAT_URL }}
+        run: |
+          [ -z "$HEARTBEAT" ] && exit 0
+          if [ "${{ job.status }}" = "success" ]; then curl -fsS -m 10 "$HEARTBEAT"; else curl -fsS -m 10 "$HEARTBEAT/fail"; fi

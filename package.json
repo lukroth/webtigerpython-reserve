@@ -1,0 +1,21 @@
+{
+  "name": "webtigerpython-reserve",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "playwright test",
+    "build-version": "node scripts/build-version.mjs",
+    "eth-check": "node scripts/eth-check.mjs",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "wrangler": "4.173.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261208.1": true
+  }
+}

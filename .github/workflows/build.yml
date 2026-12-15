@@ -1,0 +1,119 @@
+name: Bauen, prüfen, ausliefern
+
+# Baut jede Version aus versions.json als WebTigerPython und WebEduPy, prüft
+# sie eingebettet wie in tech-exam und liefert sie auf main an Cloudflare aus,
+# jede Version als eigener Worker unter eigener Adresse.
+#
+# Ein PR baut und prüft nur. Ausgeliefert wird erst nach dem Merge: Eine neue
+# Version bekommt dann ihre Adresse; bestehende bleiben, wie sie sind.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  versionen:
+    runs-on: ubuntu-24.04
+    outputs:
+      liste: ${{ steps.liste.outputs.liste }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: liste
+        run: echo "liste=$(node -e "import('./scripts/versions.mjs').then(m => console.log(JSON.stringify(m.loadVersions())))")" >> "$GITHUB_OUTPUT"
+
+  version:
+    needs: [unit, versionen]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        eintrag: ${{ fromJSON(needs.versionen.outputs.liste) }}
+    name: v${{ matrix.eintrag.version }}
+    env:
+      VERSION: ${{ matrix.eintrag.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stand der Version holen
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.eintrag.branch }}
+          path: work/${{ matrix.eintrag.version }}
+          # Für die Prüfung, dass der Branch auf dem ETH-Commit aufsetzt.
+          fetch-depth: 0
+
+      - id: stand
+        name: Schlüssel des Builds
+        run: |
+          echo "commit=$(git -C "work/$VERSION" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "slug=${VERSION//./-}" >> "$GITHUB_OUTPUT"
+
+      # Schon gebaut, mit demselben Stand und denselben Werkzeugen: aus dem
+      # Cache statt neu (ein Build dauert rund zehn Minuten).
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            out/wtp-${{ steps.stand.outputs.slug }}
+            out/wep-${{ steps.stand.outputs.slug }}
+          key: build-${{ steps.stand.outputs.commit }}-${{ hashFiles('scripts/build-version.mjs', 'scripts/versions.mjs', 'simulator/**', format('constraints/{0}.txt', matrix.eintrag.version)) }}
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Wie in der CI der ETH: filefs aus stub.c braucht emsdk (1.7 GB);
+      # die Ausgabe hängt nur an den beiden Eingaben.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            work/${{ matrix.eintrag.version }}/src/file_system/memfs/filefs.js
+            work/${{ matrix.eintrag.version }}/src/file_system/memfs/.filefs-stamp
+            work/${{ matrix.eintrag.version }}/public/memfs/filefs.wasm
+          key: filefs-${{ hashFiles(format('work/{0}/src/file_system/memfs/stub.c', matrix.eintrag.version), format('work/{0}/scripts/build/build_filefs.py', matrix.eintrag.version)) }}
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Bauen
+        run: node scripts/build-version.mjs "$VERSION" "work/$VERSION"
+
+      - name: Werkzeuge
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Prüfen wie in tech-exam
+        env:
+          RESERVE_BUILDS: wtp-${{ steps.stand.outputs.slug }},wep-${{ steps.stand.outputs.slug }}
+        run: npx playwright test
+
+      - name: Ausliefern
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/deploy.mjs "$VERSION"
