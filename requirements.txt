@@ -3,4 +3,4 @@ python-minifier
 autopep8==2.3.1
 libcst==1.1.0
 python-runner
-friendly_traceback
+friendly_traceback==0.7.61

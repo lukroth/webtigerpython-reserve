@@ -1,3 +1,8 @@
+Version 1.9.2
+
+- HOTFIX: The micro:bit and Calliope simulators no longer go blank with a 504 after the simulator host changes its IP addresses
+- HOTFIX: Messages without a kind no longer log "Cannot read properties of undefined (reading 'includes')" in the console
+
 Version 1.9.1
 
 - HOTFIX: Packages are installed on demand, GPanel runs and the debugger works again when the app is embedded in an iframe

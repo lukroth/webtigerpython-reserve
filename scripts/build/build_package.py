@@ -378,7 +378,7 @@ if __name__ == "__main__":
             "turtle", "gpanel", "debugger", "music", "oxocard", "pyomqtt", "forbiddenfruit", "database1", "rootRobot", "xBot", "JythonMusic", "gmusic", "java",
             "pygame_examples"],
         ["gamegrid", "soundsystem"],
-        ["python_runner", "friendly_traceback", "asyncio",
+        ["python_runner", "friendly_traceback==0.7.61", "asyncio",
             "asttokens", "colour", "libcst<=1.8.3", "mido", "regex"],
         []
     )

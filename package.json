@@ -4,7 +4,7 @@
   "description": "WebTigerPython is a web based Python IDE.",
   "author": "ABZ and TigerJython Group",
   "private": true,
-  "version": "1.9.1",
+  "version": "1.9.2",
   "type": "module",
   "homepage": "https://tigerjython.com/en",
   "license": "MPL-2.0",

@@ -916,7 +916,7 @@ function messageListener(event: MessageEvent) {
     }
   }
   //Errors in simulator
-  else if (event.data?.kind.includes("internal_error")) {
+  else if (event.data?.kind?.includes("internal_error")) {
     //print Error to console
     // consoleStore().appendOutput(String(event.data.error) + "\r\n");
     parseMicroPythonOutput(String(event.data.error) + "\r\n");
