@@ -75,7 +75,7 @@ jobs:
           path: |
             out/wtp-${{ steps.stand.outputs.slug }}
             out/wep-${{ steps.stand.outputs.slug }}
-          key: build-${{ steps.stand.outputs.commit }}-${{ hashFiles('scripts/build-version.mjs', 'scripts/versions.mjs', 'simulator/**', format('constraints/{0}.txt', matrix.eintrag.version)) }}
+          key: build-${{ steps.stand.outputs.commit }}-${{ hashFiles('scripts/build-version.mjs', 'scripts/versions.mjs', 'simulator/**', format('constraints/{0}.txt', matrix.eintrag.ethVersion)) }}
 
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-python@v5

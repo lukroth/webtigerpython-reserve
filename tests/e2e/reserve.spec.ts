@@ -108,5 +108,86 @@ for (const build of BUILDS) {
         expect(simulatorRequests.every(url => url.startsWith(origin))).toBe(true);
       });
     }
+
+    if (kind === 'wtp' && build.endsWith('-plus')) {
+      // Der Zusatz der Variante: Bei der ETH scheitert schon der Import im
+      // Simulator (Branch `eth-mr/mbrobotmot-simulator`). Geprüft wird, was der
+      // Simulator vom Programm zu hören bekommt — dieselben Nachrichten, mit
+      // denen er bei `mbrobot` Motoren und LEDs schaltet.
+      test('der Robotik-Simulator versteht mbrobotmot', async ({ page }) => {
+        await page.goto(`${HARNESS}/?origin=${encodeURIComponent(origin)}`);
+        await waitForMessage(page, m => m.type === 'pythonReady', 'pythonReady');
+        await page.evaluate(() =>
+          (window as unknown as { __send: (m: Message) => void }).__send({
+            type: 'settings',
+            data: { error_messages: ['TigerPython'], device: 'micro:bit' },
+          }),
+        );
+        await waitForMessage(page, m => m.type === 'ready' && m.data === 'settings', 'ready nach settings');
+
+        const ide = page.frames().find(f => f.url().startsWith(origin));
+        if (!ide) throw new Error('Rahmen der Reserve fehlt');
+        await ide.evaluate(() => {
+          const w = window as unknown as { __robot: string[] };
+          w.__robot = [];
+          window.addEventListener('message', event => {
+            if (event.data?.kind?.includes('serial_output') && typeof event.data?.data === 'string')
+              w.__robot.push(event.data.data);
+          });
+        });
+
+        const code = [
+          'from mbrobotmot import *',
+          'setLED(1)',
+          'motL.rotate(50)',
+          'motR.rotate(-30)',
+          'delay(500)',
+          'motL.rotate(0)',
+          'motR.rotate(0)',
+          'setLED(False)',
+          'print("mbrobotmot fertig")',
+          '',
+        ].join('\n');
+        await expect
+          .poll(
+            async () => {
+              await page.evaluate(c => {
+                const send = (window as unknown as { __send: (m: Message) => void }).__send;
+                send({ type: 'files', data: [{ name: 'main.py', data: c }] });
+                send({ type: 'get_files' });
+              }, code);
+              await page.waitForTimeout(500);
+              return (await messages(page)).some(m => m.type === 'files' && mainPy(m.data) === code);
+            },
+            { message: 'Nachricht «files mit main.py» bleibt aus', intervals: [500] },
+          )
+          .toBe(true);
+
+        await page
+          .frameLocator('#ide')
+          .frameLocator('iframe[src*="microbit-sim"]')
+          .getByRole('button', { name: /start simulator/i })
+          .click();
+
+        const robot = () => ide.evaluate(() => (window as unknown as { __robot: string[] }).__robot);
+        await expect
+          .poll(async () => (await robot()).some(m => m.includes('mbrobotmot fertig')), {
+            message: 'Das Programm läuft im Simulator nicht durch',
+          })
+          .toBe(true);
+        const heard = await robot();
+        // Zustand beider Motoren [0, RichtungL, TempoL, RichtungR, TempoR], wie bei mbrobot.
+        for (const expected of [
+          'setLedLeft:1',
+          'setLedRight:1',
+          'setMotor:0 0 50 0 0',
+          'setMotor:0 0 50 1 30',
+          'setMotor:0 0 0 0 0',
+          'setLedLeft:0',
+        ]) {
+          expect(heard.some(m => m.includes(expected)), expected).toBe(true);
+        }
+      });
+    }
   });
 }

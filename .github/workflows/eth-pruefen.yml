@@ -76,7 +76,7 @@ jobs:
             echo "- Änderungen: [ChangeLog.md](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core/-/blob/$COMMIT/ChangeLog.md)"
             echo
             echo "Claude baut die Version als PR und verlinkt ihn hier. Nach dem Merge läuft sie unter"
-            echo "\`wtp-${VERSION//./-}.tech-exam.ch\` und \`wep-${VERSION//./-}.tech-exam.ch\`."
+            echo "\`wtp-${VERSION//./-}.tech-exam.ch\` und \`wep-${VERSION//./-}.tech-exam.ch\`, mit Zusätzen unter \`…-plus\`."
           } > issue.md
           gh issue create --title "$was ($kurz)" --body-file issue.md
           echo "neu=true" >> "$GITHUB_OUTPUT"
