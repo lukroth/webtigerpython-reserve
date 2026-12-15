@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HEADERS, reserveInfo, wranglerConfig } from '../../scripts/build-version.mjs';
+import { HEADERS, renameAtAssets, reserveInfo, wranglerConfig } from '../../scripts/build-version.mjs';
 import { compare, fetchLatest } from '../../scripts/eth-check.mjs';
 import { constraintsFromDistInfos } from '../../scripts/python-constraints.mjs';
 import {
@@ -133,4 +133,33 @@ test('für jede Version sind die Python-Pakete festgehalten', async () => {
       `constraints/${ethVersion}.txt fehlt`,
     );
   }
+});
+
+test('renameAtAssets: keine «@» in Dateinamen, alle Verweise nachgezogen', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const site = mkdtempSync(join(tmpdir(), 'site-'));
+  mkdirSync(join(site, 'assets'));
+  writeFileSync(join(site, 'index.html'), '<link href="/assets/@mdi-A.css"><script src="/assets/main-B.js"></script>');
+  writeFileSync(join(site, 'assets', 'main-B.js'), 'import("./@vue-C.js");import "./@vue-flow-D.js";fetch("%40vue-C.js")');
+  writeFileSync(join(site, 'assets', '@vue-C.js'), 'export {}');
+  writeFileSync(join(site, 'assets', '@vue-flow-D.js'), 'import "./@vue-C.js"');
+  writeFileSync(join(site, 'assets', '@mdi-A.css'), '');
+  writeFileSync(join(site, 'serviceWorker.js'), '[{"url":"assets/@vue-C.js"}]');
+  writeFileSync(join(site, 'bild@2x.png'), 'binär');
+
+  const renamed = renameAtAssets(site);
+  assert.equal(renamed.length, 3);
+  assert.deepEqual(readdirSync(join(site, 'assets')).sort(), ['at-mdi-A.css', 'at-vue-C.js', 'at-vue-flow-D.js', 'main-B.js']);
+  assert.equal(
+    readFileSync(join(site, 'assets', 'main-B.js'), 'utf8'),
+    'import("./at-vue-C.js");import "./at-vue-flow-D.js";fetch("at-vue-C.js")',
+  );
+  assert.equal(readFileSync(join(site, 'assets', 'at-vue-flow-D.js'), 'utf8'), 'import "./at-vue-C.js"');
+  assert.match(readFileSync(join(site, 'index.html'), 'utf8'), /assets\/at-mdi-A\.css/);
+  assert.equal(readFileSync(join(site, 'serviceWorker.js'), 'utf8'), '[{"url":"assets/at-vue-C.js"}]');
+  // Nur assets/: Anderes bleibt, wie es ist.
+  assert.ok(readdirSync(site).includes('bild@2x.png'));
+  assert.deepEqual(renameAtAssets(site), []);
 });
