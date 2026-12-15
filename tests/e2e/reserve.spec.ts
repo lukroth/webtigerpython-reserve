@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { BUILDS, portOf } from '../../playwright.config';
 
@@ -55,6 +56,23 @@ for (const build of BUILDS) {
       await page.waitForLoadState('load');
       expect(requested.length).toBeGreaterThan(1);
       expect(requested.filter(path => path.includes('@') || path.includes('%40'))).toEqual([]);
+    });
+
+    test('der Service Worker kennt jede Datei mit der Prüfsumme ihres Inhalts', async ({ request }) => {
+      // Sonst behält ein Browser, der die Seite schon kannte, eine Fassung,
+      // die wir beim Build geändert haben (15.12.2026: leere Umgebung).
+      const sw = await (await request.get(`${origin}/serviceWorker.js`)).text();
+      const entries = [...sw.matchAll(/\{"revision":(null|"[^"]*"),"url":"([^"]+)"\}/g)].map(m => ({
+        revision: JSON.parse(m[1]) as string | null,
+        url: m[2],
+      }));
+      expect(entries.length).toBeGreaterThan(10);
+      const wrong: string[] = [];
+      for (const { revision, url } of entries) {
+        const body = await (await request.get(`${origin}/${url}`)).body();
+        if (revision !== createHash('md5').update(body).digest('hex')) wrong.push(url);
+      }
+      expect(wrong).toEqual([]);
     });
 
     test('zeigt keine Logos der ETH und ihrer Partner', async ({ request }) => {
