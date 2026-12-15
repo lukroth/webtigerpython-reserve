@@ -1,0 +1,32 @@
+name: Adresse entfernen
+
+# Löscht die beiden Worker einer Version (WebTigerPython und WebEduPy) samt
+# ihren Adressen bei Cloudflare. Nur von Hand und nur für eine Version, die
+# nicht mehr in versions.json steht — sonst legte der nächste Lauf auf main
+# sie wieder an. Auftrag dazu gibt nur Lukas (CLAUDE.md, «Grenzen»).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, deren Adressen wegsollen, z. B. 1.9.1-plus'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  entfernen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Entfernen
+        env:
+          VERSION: ${{ inputs.version }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/remove.mjs "$VERSION"

@@ -7,7 +7,7 @@
  *   out/wtp-1-9-1/wrangler.json  der Worker dazu (Name, Adresse)
  *
  * Aufruf: `node scripts/build-version.mjs 1.9.1 <ordner-mit-dem-stand>` (oder
- * `1.9.1-plus` für eine Variante, siehe `versions.mjs`)
+ * `1.9.1-eth` für eine Variante, siehe `versions.mjs`)
  *
  * Der Ordner enthält den Branch `version/<version>` (ETH-Stand plus unsere
  * Änderungen); die CI legt ihn mit `git worktree add` an. Gebaut wird, wie die
@@ -155,7 +155,7 @@ function main() {
   // Die Python-Pakete auf dem Stand der ETH-Instanz (siehe
   // `python-constraints.mjs`). Nur für den Build: Die Werkzeuge der ETH im
   // venv (`requirements.txt`) halten eigene, andere Versionen fest.
-  // Eine Variante (`1.9.1-plus`) nimmt die Pakete ihres ETH-Stands.
+  // Eine Variante (`1.9.1-eth`) nimmt die Pakete ihres ETH-Stands.
   const constraints = join(ROOT, 'constraints', `${entry.ethVersion}.txt`);
   if (!existsSync(constraints))
     throw new Error(`${constraints} fehlt: node scripts/python-constraints.mjs ${entry.ethVersion}`);

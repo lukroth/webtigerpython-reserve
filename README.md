@@ -16,16 +16,20 @@ dazukommt:
 | Version | WebTigerPython | WebEduPy |
 | --- | --- | --- |
 | 1.9.1 | https://wtp-1-9-1.tech-exam.ch | https://wep-1-9-1.tech-exam.ch |
-| 1.9.1-plus | https://wtp-1-9-1-plus.tech-exam.ch | https://wep-1-9-1-plus.tech-exam.ch |
+| 1.9.1-eth (ohne Ergänzungen) | https://wtp-1-9-1-eth.tech-exam.ch | https://wep-1-9-1-eth.tech-exam.ch |
 
-**Variante «plus»**: der ETH-Stand derselben Version mit Zusätzen, die es bei
-der ETH (noch) nicht gibt. Heute: Der Robotik-Simulator versteht
-`from mbrobotmot import *` (Motoren einzeln mit `motL.rotate(speed)` /
-`motR.rotate(speed)`, `setLED`, `delay`, `getDistance`, `irLeft`/`irRight`,
-`ledLeft`/`ledRight`), wie der echte Maqueen Lite. Die Zusätze sind so
-geschrieben, dass die ETH sie übernehmen kann (Branch
-`eth-mr/mbrobotmot-simulator`, ein Commit über dem ETH-Stand); übernimmt sie
-einen, fällt er hier mit der nächsten Version weg.
+**Die übliche Adresse** (`wtp-1-9-1`) ist der ETH-Stand mit unseren
+Ergänzungen, die es bei der ETH (noch) nicht gibt. Heute: Der
+Robotik-Simulator versteht `from mbrobotmot import *` (Motoren einzeln mit
+`motL.rotate(speed)` / `motR.rotate(speed)`, `setLED`, `delay`,
+`getDistance`, `irLeft`/`irRight`, `ledLeft`/`ledRight`), wie der echte
+Maqueen Lite. Die Ergänzungen sind so geschrieben, dass die ETH sie
+übernehmen kann (Branch `eth-mr/mbrobotmot-simulator`, ein Commit über dem
+ETH-Stand); übernimmt sie eine, fällt sie hier mit der nächsten Version weg.
+
+**Die Adresse mit `-eth`** ist derselbe ETH-Stand ohne Ergänzungen — nur die
+Logos sind ersetzt (siehe unten). Wozu: Läuft etwas auf der üblichen Adresse
+nicht, zeigt sie, ob es an unseren Ergänzungen liegt.
 
 Welche Versionen es gibt, steht in [`versions.json`](versions.json); unter
 `/reserve.json` sagt jede Instanz, welcher Stand bei ihr läuft.
@@ -42,8 +46,8 @@ liefert die Reserve selbst aus.
   [MPL 2.0](https://www.mozilla.org/MPL/2.0/). Quellen:
   [gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core](https://gitlab.inf.ethz.ch/public-dkomm/webtp/webtp-core),
   hier unverändert im Branch `eth`. Unsere Änderungen stehen je Version im
-  Branch `version/<x.y.z>` (die Variante in `version/<x.y.z>-plus`) als
-  eigene Commits über dem ETH-Stand: Die Logos
+  Branch `version/<x.y.z>` als eigene Commits über dem ETH-Stand (in
+  `version/<x.y.z>-eth` nur der erste): Die Logos
   der ETH und ihrer Partner sind entfernt (die MPL gewährt keine
   Markenrechte), dafür steht ein Herkunftshinweis mit Link hierher.
 - **micro:bit-Simulator**: © Damien P. George, Micro:bit Educational
@@ -59,6 +63,7 @@ liefert die Reserve selbst aus.
 | `simulator/microbit/` | der micro:bit-Simulator, unter `/microbit-sim/v/0.1/` ausgeliefert |
 | `scripts/build-version.mjs` | baut eine Version als WTP und WEP nach `out/` |
 | `scripts/deploy.mjs` | liefert `out/` an Cloudflare aus, ein Worker pro Version |
+| `scripts/remove.mjs` | löscht die Worker einer ausgetragenen Version (Workflow «Adresse entfernen») |
 | `scripts/eth-check.mjs` | hat die ETH einen neuen Stand? |
 | `.github/workflows/build.yml` | bauen, prüfen (eingebettet wie in tech-exam), auf `main` ausliefern |
 | `.github/workflows/eth-pruefen.yml` | täglich: neuer Stand → Branch `eth`, Issue (Mail), Claude anstossen |

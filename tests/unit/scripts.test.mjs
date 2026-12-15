@@ -29,17 +29,17 @@ test('parseVersions weist ab, was zu einer falschen Adresse führte', () => {
   assert.throws(() => parseVersions({ versions: [{ ...ok, ethCommit: 'b537b7b' }] }), /voller Commit/);
   assert.throws(() => parseVersions({ versions: [{ ...ok, branch: 'main' }] }), /Branch/);
   assert.throws(() => parseVersions({ versions: [ok, ok] }), /doppelt/);
-  assert.throws(() => parseVersions({ versions: [{ ...ok, version: '1.9.1-Plus', branch: 'version/1.9.1-Plus' }] }), /x\.y\.z/);
+  assert.throws(() => parseVersions({ versions: [{ ...ok, version: '1.9.1-Eth', branch: 'version/1.9.1-Eth' }] }), /x\.y\.z/);
 });
 
 test('eine Variante: eigener Branch, Pakete und ETH-Commit ihrer Version', () => {
   const base = { version: '1.9.1', ethCommit: COMMIT, branch: 'version/1.9.1' };
-  const plus = { version: '1.9.1-plus', ethCommit: COMMIT, branch: 'version/1.9.1-plus' };
-  assert.deepEqual(parseVersions({ versions: [base, plus] })[1], { ...plus, ethVersion: '1.9.1', variant: 'plus' });
-  assert.throws(() => parseVersions({ versions: [base, { ...plus, branch: 'version/1.9.1' }] }), /Branch/);
-  assert.throws(() => parseVersions({ versions: [base, { ...plus, ethCommit: OTHER }] }), /anderen ETH-Commit/);
-  assert.equal(ethVersion('1.10.0-plus'), '1.10.0');
-  assert.equal(variant('1.10.0-plus'), 'plus');
+  const variante = { version: '1.9.1-eth', ethCommit: COMMIT, branch: 'version/1.9.1-eth' };
+  assert.deepEqual(parseVersions({ versions: [base, variante] })[1], { ...variante, ethVersion: '1.9.1', variant: 'eth' });
+  assert.throws(() => parseVersions({ versions: [base, { ...variante, branch: 'version/1.9.1' }] }), /Branch/);
+  assert.throws(() => parseVersions({ versions: [base, { ...variante, ethCommit: OTHER }] }), /anderen ETH-Commit/);
+  assert.equal(ethVersion('1.10.0-eth'), '1.10.0');
+  assert.equal(variant('1.10.0-eth'), 'eth');
   assert.equal(variant('1.10.0'), null);
 });
 
@@ -48,8 +48,8 @@ test('Adressen und Namen', () => {
   assert.equal(buildName('wep', '1.10.0'), 'wep-1-10-0');
   assert.equal(hostname('wtp', '1.9.1'), 'wtp-1-9-1.tech-exam.ch');
   assert.equal(workerName('wtp', '1.9.1'), 'reserve-wtp-1-9-1');
-  assert.equal(hostname('wtp', '1.9.1-plus'), 'wtp-1-9-1-plus.tech-exam.ch');
-  assert.equal(workerName('wep', '1.9.1-plus'), 'reserve-wep-1-9-1-plus');
+  assert.equal(hostname('wtp', '1.9.1-eth'), 'wtp-1-9-1-eth.tech-exam.ch');
+  assert.equal(workerName('wep', '1.9.1-eth'), 'reserve-wep-1-9-1-eth');
   assert.throws(() => buildName('tj', '1.9.1'), /Umgebung/);
   assert.throws(() => slug('1.9'), /Keine Version/);
 });
@@ -76,12 +76,12 @@ test('die Kopfzeilen der Isolation gelten für alle Pfade', () => {
 
 test('reserve.json nennt Stand und Quelle', () => {
   const entry = parseVersions({
-    versions: [{ version: '1.9.1-plus', ethCommit: COMMIT, branch: 'version/1.9.1-plus' }],
+    versions: [{ version: '1.9.1-eth', ethCommit: COMMIT, branch: 'version/1.9.1-eth' }],
   })[0];
   const info = reserveInfo('wep', entry, OTHER);
-  assert.equal(info.source, 'https://github.com/lukroth/webtigerpython-reserve/tree/version/1.9.1-plus');
+  assert.equal(info.source, 'https://github.com/lukroth/webtigerpython-reserve/tree/version/1.9.1-eth');
   assert.equal(info.ethVersion, '1.9.1');
-  assert.equal(info.variant, 'plus');
+  assert.equal(info.variant, 'eth');
   assert.equal(info.sourceCommit, OTHER);
 });
 
@@ -162,4 +162,15 @@ test('renameAtAssets: keine «@» in Dateinamen, alle Verweise nachgezogen', asy
   // Nur assets/: Anderes bleibt, wie es ist.
   assert.ok(readdirSync(site).includes('bild@2x.png'));
   assert.deepEqual(renameAtAssets(site), []);
+});
+
+test('remove.mjs: nur Versionen, die nicht mehr in versions.json stehen', async () => {
+  const { workersToRemove } = await import('../../scripts/remove.mjs');
+  const versions = [{ version: '1.9.1' }, { version: '1.9.1-eth' }];
+  assert.deepEqual(workersToRemove('1.9.1-plus', versions), [
+    { name: 'reserve-wtp-1-9-1-plus', host: 'wtp-1-9-1-plus.tech-exam.ch' },
+    { name: 'reserve-wep-1-9-1-plus', host: 'wep-1-9-1-plus.tech-exam.ch' },
+  ]);
+  assert.throws(() => workersToRemove('1.9.1', versions), /noch in versions\.json/);
+  assert.throws(() => workersToRemove('1.9', versions), /Keine Version/);
 });

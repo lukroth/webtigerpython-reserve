@@ -5,11 +5,10 @@
  * Jede Version gibt es zweimal, als WebTigerPython (`wtp`) und als WebEduPy
  * (`wep`), aus denselben Quellen.
  *
- * Neben dem Stand der ETH kann eine Version Varianten mit Zusätzen haben, die
- * es bei der ETH (noch) nicht gibt: `1.9.1-plus` ist der ETH-Stand 1.9.1 mit
- * den Zusätzen aus Branch `version/1.9.1-plus`, unter eigener Adresse
- * (`wtp-1-9-1-plus.tech-exam.ch`). Die Python-Pakete teilt sie mit dem
- * ETH-Stand. Jede bekommt einen eigenen Worker unter
+ * Eine Version kann Varianten haben: `1.9.1` ist der ETH-Stand 1.9.1 mit
+ * unseren Ergänzungen, `1.9.1-eth` derselbe Stand ohne sie (Branch
+ * `version/1.9.1-eth`, Adresse `wtp-1-9-1-eth.tech-exam.ch`) — zum
+ * Vergleichen, wenn etwas nicht läuft. Die Python-Pakete teilen beide. Jede bekommt einen eigenen Worker unter
  * eigener Adresse, eine Ebene unter `tech-exam.ch` — tiefer deckt das
  * Gratis-Zertifikat von Cloudflare nicht ab.
  */
@@ -18,7 +17,7 @@ import { readFileSync } from 'node:fs';
 export const KINDS = /** @type {const} */ (['wtp', 'wep']);
 export const ZONE = 'tech-exam.ch';
 
-/** `1.9.1` oder mit Variante `1.9.1-plus`; die Variante nur aus Kleinbuchstaben. */
+/** `1.9.1` oder mit Variante `1.9.1-eth`; die Variante nur aus Kleinbuchstaben. */
 const VERSION_PATTERN = /^(\d+\.\d+\.\d+)(?:-([a-z]+))?$/;
 const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
 
@@ -54,14 +53,14 @@ export function parseVersions(data) {
   return entries;
 }
 
-/** `1.9.1-plus` → `1.9.1`: der Stand der ETH, auf den eine Version setzt. */
+/** `1.9.1-eth` → `1.9.1`: der Stand der ETH, auf den eine Version setzt. */
 export function ethVersion(version) {
   const match = VERSION_PATTERN.exec(version);
   if (!match) throw new Error(`Keine Version: ${version}`);
   return match[1];
 }
 
-/** `1.9.1-plus` → `plus`, `1.9.1` → `null`. */
+/** `1.9.1-eth` → `eth`, `1.9.1` → `null`. */
 export function variant(version) {
   const match = VERSION_PATTERN.exec(version);
   if (!match) throw new Error(`Keine Version: ${version}`);
@@ -73,7 +72,7 @@ export function loadVersions(path = new URL('../versions.json', import.meta.url)
   return parseVersions(JSON.parse(readFileSync(path, 'utf8')));
 }
 
-/** `1.9.1` → `1-9-1`, `1.9.1-plus` → `1-9-1-plus`: Punkte gehen in einem Hostnamen nur als Trenner der Ebenen. */
+/** `1.9.1` → `1-9-1`, `1.9.1-eth` → `1-9-1-eth`: Punkte gehen in einem Hostnamen nur als Trenner der Ebenen. */
 export function slug(version) {
   if (!VERSION_PATTERN.test(version)) throw new Error(`Keine Version: ${version}`);
   return version.replaceAll('.', '-');
