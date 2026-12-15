@@ -175,38 +175,15 @@
           </v-expansion-panel-text>
         </v-expansion-panel>
         <v-divider></v-divider>
-        <div className="row" style="text-align: center">
+        <!-- Reserve von tech-exam.ch: keine Logos (siehe Console.vue). -->
+        <div className="row" style="text-align: center; padding: 16px">
+          <p>{{ $t("console.reserve-notice") }}</p>
           <a
+            href="https://github.com/lukroth/webtigerpython-reserve"
             target="_blank"
             rel="noopener noreferrer"
-            href="https://abz.inf.ethz.ch/"
-            ><img
-              src="/assets/img/abz-web-logo.png"
-              style="height: 36px; margin: 17px"
-          /></a>
-          <a target="_blank" rel="noopener noreferrer" href="https://ethz.ch/"
-            ><img
-              src="/assets/img/ethz_logo_black.svg"
-              style="height: 50px; margin: 10px"
-          /></a>
-          <a
-            v-if="$i18n.locale != 'de'"
-            target="_blank"
-            rel="noopener noreferrer"
-            href="https://algodi.ethz.ch/"
-            ><img
-              src="/assets/img/algodi-logo-en.png"
-              style="height: 50px; margin: 10px"
-          /></a>
-          <a
-            v-else
-            target="_blank"
-            rel="noopener noreferrer"
-            href="https://algodi.ethz.ch/"
-            ><img
-              src="/assets/img/algodi-logo-de.png"
-              style="height: 50px; margin: 10px"
-          /></a>
+            >{{ $t("console.reserve-source") }}</a
+          >
         </div>
       </v-expansion-panels>
       <v-card-actions class="justify-center">

@@ -180,6 +180,8 @@ python-error:
   error-this-line: Fehler kann in dieser Zeile gefunden werden
 
 console:
+  reserve-notice: "Eigene Instanz von tech-exam.ch, basiert auf WebTigerPython der ETH Zürich. Sie wird nicht von der ETH betrieben."
+  reserve-source: "Quellcode dieser Instanz"
   copy-button-hover: Kopieren
   copy-success: Kopiert!
   program-cancelled: Programm abgebrochen

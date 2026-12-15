@@ -164,6 +164,8 @@ python-error:
   error-this-line: L'erreur peut être trouvée dans cette ligne
 
 console:
+  reserve-notice: "Instance exploitée par tech-exam.ch, basée sur WebTigerPython de l’ETH Zurich. Elle n’est pas exploitée par l’ETH."
+  reserve-source: "Code source de cette instance"
   copy-button-hover: Copier
   copy-success: Copié !
   program-cancelled: Programme annulé
