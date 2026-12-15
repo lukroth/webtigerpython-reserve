@@ -48,6 +48,15 @@ for (const build of BUILDS) {
       expect(info.source).toContain('github.com/lukroth/webtigerpython-reserve');
     });
 
+    test('lädt keine Datei mit «@» im Namen (Cloudflare leitet sie im Kreis um)', async ({ page }) => {
+      const requested: string[] = [];
+      page.on('request', r => requested.push(new URL(r.url()).pathname));
+      await page.goto(origin + '/');
+      await page.waitForLoadState('load');
+      expect(requested.length).toBeGreaterThan(1);
+      expect(requested.filter(path => path.includes('@') || path.includes('%40'))).toEqual([]);
+    });
+
     test('zeigt keine Logos der ETH und ihrer Partner', async ({ request }) => {
       const html = await (await request.get(origin + '/')).text();
       expect(html).toContain(kind === 'wep' ? '<title>WebEduPy</title>' : '<title>WebTigerPython</title>');

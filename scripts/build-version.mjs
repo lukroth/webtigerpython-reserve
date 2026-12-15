@@ -15,7 +15,7 @@
  * `VITE_VANILLA_PYTHON=true` und `indexWEP.html` als Startseite.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { KINDS, buildName, hostname, loadVersions, workerName } from './versions.mjs';
 
@@ -54,6 +54,53 @@ export function wranglerConfig(kind, version) {
       html_handling: 'none',
     },
   };
+}
+
+/** Dateien, in denen Verweise auf andere Dateien des Builds stehen können. */
+const TEXT_FILE = /\.(?:js|mjs|css|html|json|webmanifest|map|txt)$/;
+
+/**
+ * Benennt die Dateien in `assets/`, deren Name ein `@` trägt (Vite nennt die
+ * Pakete so: `@vue-YuOPL4FL.js`), in `at-…` um und zieht jeden Verweis darauf
+ * nach. Gibt die Umbenennungen zurück.
+ *
+ * Warum: Cloudflare leitet `/assets/@vue-….js` auf `/assets/%40vue-….js` um,
+ * und Chromium dreht sich daran im Kreis (`ERR_TOO_MANY_REDIRECTS`, am
+ * 15.12.2026 auf wtp-1-9-1.tech-exam.ch) — die Seite lädt nicht. nginx bei der
+ * ETH liefert die Namen, wie sie sind; `wrangler dev` auch, deshalb merkt es
+ * nur der Rauchtest gegen die echte Adresse.
+ *
+ * @param {string} site
+ * @returns {[string, string][]}
+ */
+export function renameAtAssets(site) {
+  const assets = join(site, 'assets');
+  if (!existsSync(assets)) return [];
+  const renames = readdirSync(assets)
+    .filter(name => name.includes('@'))
+    .map(name => /** @type {[string, string]} */ ([name, name.replaceAll('@', 'at-')]));
+  if (renames.length === 0) return [];
+  for (const [, to] of renames) {
+    if (existsSync(join(assets, to))) throw new Error(`assets/${to} gibt es schon`);
+  }
+  for (const [from, to] of renames) renameSync(join(assets, from), join(assets, to));
+
+  const walk = dir => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (TEXT_FILE.test(name)) {
+        const text = readFileSync(path, 'utf8');
+        let next = text;
+        for (const [from, to] of renames) {
+          next = next.replaceAll(from, to).replaceAll(encodeURIComponent(from), to);
+        }
+        if (next !== text) writeFileSync(path, next);
+      }
+    }
+  };
+  walk(site);
+  return renames;
 }
 
 /** Steckbrief unter `/reserve.json`: welcher Stand hier läuft. */
@@ -134,6 +181,8 @@ function main() {
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
     cpSync(join(checkout, 'dist'), site, { recursive: true });
+    const renamed = renameAtAssets(site);
+    console.log(`assets: ${renamed.length} Dateien ohne «@» im Namen`);
     if (existsSync(join(site, SIMULATOR_PATH))) throw new Error(`${SIMULATOR_PATH} steht schon im Build der ETH`);
     cpSync(SIMULATOR, join(site, SIMULATOR_PATH), { recursive: true });
     writeFileSync(join(site, '_headers'), HEADERS);
