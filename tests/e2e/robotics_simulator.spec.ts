@@ -126,6 +126,62 @@ print("move test done")
     }
   });
 
+  // mbrobotmot switches the two motors one by one (one i2c message per motor,
+  // speed as raw PWM byte). Its name contains "mbrobot", which used to send it
+  // through the Maqueen Lite parser and broke the import in the simulator.
+  test("mbrobotmot motors and LEDs", async ({ page }) => {
+    await WTPpage.goto("?device=micro%3Abit");
+    await page.evaluate(() => {
+      const w = window as unknown as { __robotMessages: string[] };
+      w.__robotMessages = [];
+      window.addEventListener("message", (event) => {
+        if (
+          event.data?.kind?.includes("serial_output") &&
+          typeof event.data?.data === "string"
+        ) {
+          w.__robotMessages.push(event.data.data);
+        }
+      });
+    });
+
+    await WTPpage.activateSimulator();
+    await WTPpage.awaitPyodideReady();
+
+    await WTPpage.updateEditorContent(`from mbrobotmot import *
+
+setLED(1)
+motL.rotate(50)
+motR.rotate(-30)
+delay(500)
+motL.rotate(0)
+motR.rotate(0)
+setLED(False)
+print("mbrobotmot test done")
+`);
+
+    await WTPpage.startSimulator();
+    await WTPpage.waitForOutput("mbrobotmot test done");
+
+    const messages = await page.evaluate(
+      () =>
+        (window as unknown as { __robotMessages: string[] }).__robotMessages,
+    );
+    for (const expected of [
+      "setLedLeft:1",
+      "setLedRight:1",
+      // [0, dirL, powerL, dirR, powerR], like mbrobot
+      "setMotor:0 0 50 0 0",
+      "setMotor:0 0 50 1 30",
+      "setMotor:0 0 0 0 0",
+      "setLedLeft:0",
+    ]) {
+      expect(
+        messages.some((message) => message.includes(expected)),
+        expected,
+      ).toBe(true);
+    }
+  });
+
   // Multi-file projects have to reach the simulator in full: code execution
   // for these devices happens inside the simulator iframe, so a module left
   // behind is an ImportError on the board rather than a local failure.

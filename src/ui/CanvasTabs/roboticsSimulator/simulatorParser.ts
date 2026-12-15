@@ -3,7 +3,7 @@ export const randomParseString: string = "4eIlmL<31A";
 
 /**
  * decides the parser depending on imported libary
- * only supports: "mbrobot_plusV2", "mbrobot" and "callibot"
+ * only supports: "mbrobot_plusV2", "mbrobotmot", "mbrobot" and "callibot"
  * if librarie is not supported it returns the code unchanged
  * @param librarieName libarie name
  * @param code code to parse
@@ -16,6 +16,10 @@ export function parseMiniForSim(librarieName: string, code: string): string {
     return parseForMcQueenPlusV3(code);
   } else if (librarieName.includes("mbrobot_plus")) {
     return parseForMcQueenPlus(code);
+  } else if (librarieName.includes("mbrobotmot")) {
+    // must come before "mbrobot": the name contains it, but the library
+    // talks to the motors differently (one motor per i2c message)
+    return parseForMbrobotMot(code);
   } else if (librarieName.includes("mbrobot")) {
     return parseForMcQueenLite(code);
   } else if (librarieName.includes("mbminibit")) {
@@ -105,6 +109,69 @@ export function parseForMcQueenLite(code: string): string {
   code += "\nresetSpeed()\n";
 
   return code;
+}
+
+/**
+ * parses mbrobotmot library (Maqueen Lite, motors switched one by one) to be executed by simulator
+ * mbrobotmot sends one motor per i2c message ([id, dir, speed], speed as raw PWM byte),
+ * the simulator expects the state of both motors like mbrobot ("setMotor: 0 dirL powerL dirR powerR"),
+ * so the state of both motors is kept in a list and sent as a whole
+ * irLeft/irRight and ledLeft/ledRight are plain pins in mbrobotmot, they get replaced by objects
+ * that talk to the simulator; also removes the try/except that waits forever for a switched off robot
+ * @param code code to parse
+ * @returns parsed code
+ */
+export function parseForMbrobotMot(code: string): string {
+  //Movement
+  //setMotor: bytearray() first, so a speed above 255 raises a ValueError
+  //(the real robot swallows it in its bare except and hangs with 'Please switch on mbRobot!')
+  code = code.replace(
+    /try:\s*i2c\.write\(\s*(?:16|0x10)\s*,\s*bytearray\(\[([^\]]*)\]\)\s*\)\s*except:[\s\S]*?while True:\s*(?:0|pass)/,
+    "_b=bytearray([$1]);_mbmMotors[1+_b[0]]=_b[1];_mbmMotors[2+_b[0]]=_b[2];" +
+      'print("' +
+      randomParseString +
+      'setMotor:" + (" ".join(str(b) for b in _mbmMotors)))',
+  );
+
+  //Sensors
+  //getDistance()
+  code = code.replaceAll(
+    "machine.time_pulse_us(pin2,1,50000)",
+    'int(input("' + randomParseString + 'getDistance"))',
+  );
+
+  //IR sensors
+  code = code.replace(/^irLeft\s*=\s*pin13$/m, 'irLeft=_MbmIR("irLeft")');
+  code = code.replace(/^irRight\s*=\s*pin14$/m, 'irRight=_MbmIR("irRight")');
+
+  //Signaling
+  //setLED(on): as int, the simulator would show "False" as on
+  code = code.replaceAll(
+    /pin8\.write_digital\((.*?)\)/g,
+    'print("' + randomParseString + 'setLedLeft:" + str(int($1)))',
+  );
+  code = code.replaceAll(
+    /pin12\.write_digital\((.*?)\)/g,
+    'print("' + randomParseString + 'setLedRight:" + str(int($1)))',
+  );
+  //ledLeft/ledRight
+  code = code.replace(/^ledLeft\s*=\s*pin8$/m, 'ledLeft=_MbmLed("Left")');
+  code = code.replace(/^ledRight\s*=\s*pin12$/m, 'ledRight=_MbmLed("Right")');
+
+  return (
+    "_mbmMotors=[0,0,0,0,0]\n" +
+    "class _MbmIR:\n" +
+    "\tdef __init__(A,name):A._name=name\n" +
+    '\tdef read_digital(A):return int(input("' +
+    randomParseString +
+    ':"+A._name+".IRread_digital()"))\n' +
+    "class _MbmLed:\n" +
+    "\tdef __init__(A,side):A._side=side\n" +
+    '\tdef write_digital(A,value):print("' +
+    randomParseString +
+    'setLed"+A._side+":"+str(int(value)))\n' +
+    code
+  );
 }
 
 export function parseForMiniBit(code: string): string {
