@@ -166,6 +166,8 @@ python-error:
   error-this-line: Errore in questa linea
 
 console:
+  reserve-notice: "Istanza gestita da tech-exam.ch, basata su WebTigerPython dell’ETH di Zurigo. Non è gestita dall’ETH."
+  reserve-source: "Codice sorgente di questa istanza"
   copy-button-hover: Copia
   copy-success: Copiato!
   program-cancelled: Programma annullato

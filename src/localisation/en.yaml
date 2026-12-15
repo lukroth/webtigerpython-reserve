@@ -192,6 +192,8 @@ python-error:
   error-this-line: Error can be found in this line
 
 console:
+  reserve-notice: "Instance run by tech-exam.ch, based on WebTigerPython by ETH Zurich. It is not operated by ETH."
+  reserve-source: "Source code of this instance"
   copy-button-hover: Copy
   copy-success: Copied!
   program-cancelled: Program cancelled

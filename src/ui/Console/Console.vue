@@ -19,52 +19,18 @@
           class="d-flex flex-column justify-center align-center"
           style="height: 100%"
         >
-          <h4 class="text-center pt-4">{{ $t("console.logo-support") }}</h4>
-          <div
-            style="
-              display: grid;
-              grid-template-columns: repeat(2, 1fr);
-              grid-template-rows: auto auto; /* 2 rows */
-              justify-items: center; /* Center logos horizontally */
-              align-items: center; /* Center logos vertically */
-              height: 70%;
-              padding-bottom: 10%;
-              gap: 5%;
-            "
-          >
-            <div class="logo-wrapper">
-              <img
-                :src="
-                  darkMode
-                    ? '/assets/img/ethz_logo_white.svg'
-                    : '/assets/img/ethz_logo_black.svg'
-                "
-              />
-            </div>
-            <div class="logo-wrapper">
-              <img
-                v-if="$i18n.locale != 'de'"
-                :src="
-                  darkMode
-                    ? '/assets/img/algodi-logo-darkmode-en.png'
-                    : '/assets/img/algodi-logo-en.png'
-                "
-              />
-              <img
-                v-else
-                :src="
-                  darkMode
-                    ? '/assets/img/algodi-logo-darkmode-de.png'
-                    : '/assets/img/algodi-logo-de.png'
-                "
-              />
-            </div>
-            <div class="logo-wrapper">
-              <img src="/assets/img/abz-web-logo.png" />
-            </div>
-            <div class="logo-wrapper">
-              <img style="height: 80%" src="/assets/img/klett-logo.svg" />
-            </div>
+          <!-- Reserve von tech-exam.ch: keine Logos der ETH und ihrer Partner
+               (MPL 2.0 gewaehrt keine Markenrechte), dafuer die Herkunft. -->
+          <div class="text-center pt-4 px-4">
+            <p>{{ $t("console.reserve-notice") }}</p>
+            <p>
+              <a
+                href="https://github.com/lukroth/webtigerpython-reserve"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ $t("console.reserve-source") }}</a
+              >
+            </p>
           </div>
         </div>
         <v-window-item v-else class="h-100" :key="1" :value="1">
