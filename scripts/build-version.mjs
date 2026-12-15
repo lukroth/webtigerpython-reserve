@@ -15,6 +15,7 @@
  * `VITE_VANILLA_PYTHON=true` und `indexWEP.html` als Startseite.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { KINDS, buildName, hostname, loadVersions, workerName } from './versions.mjs';
@@ -103,6 +104,44 @@ export function renameAtAssets(site) {
   return renames;
 }
 
+/** Der Service Worker von WebTigerPython (vite-plugin-pwa, Workbox). */
+const SERVICE_WORKER = 'serviceWorker.js';
+
+/**
+ * Setzt im Precache-Verzeichnis des Service Workers für jede Datei die
+ * Prüfsumme ihres Inhalts, wie er ausgeliefert wird. Gibt zurück, wie viele
+ * Einträge es sind.
+ *
+ * Warum: Der Service Worker speichert die Dateien im Browser und lädt eine nur
+ * neu, wenn sich ihr Eintrag ändert. Die Prüfsummen rechnet Vite beim Build der
+ * ETH; Dateien mit Hash im Namen (`assets/main-BEqvgC-b.js`) stehen ohne
+ * Prüfsumme da, weil der Name als Fassung gilt. Ändern wir danach Inhalte
+ * (`renameAtAssets` zieht Verweise nach), bleiben Name und Eintrag gleich, und
+ * ein Browser, der die Seite schon kannte, nimmt die alte Fassung aus seinem
+ * Speicher — am 15.12.2026 verlangte die so die längst umbenannten
+ * `@vue-….js` und blieb leer. Mit der Prüfsumme des ausgelieferten Inhalts
+ * holt er jede geänderte Datei neu, auch nach jeder künftigen Änderung hier.
+ *
+ * @param {string} site
+ * @returns {number}
+ */
+export function refreshPrecacheRevisions(site) {
+  const path = join(site, SERVICE_WORKER);
+  if (!existsSync(path)) return 0;
+  const text = readFileSync(path, 'utf8');
+  let count = 0;
+  const next = text.replace(/\{"revision":(?:null|"[^"]*"),"url":"([^"]+)"\}/g, (_, url) => {
+    const file = join(site, decodeURIComponent(url));
+    if (!existsSync(file)) throw new Error(`${SERVICE_WORKER} nennt ${url}, das es im Build nicht gibt`);
+    count++;
+    const revision = createHash('md5').update(readFileSync(file)).digest('hex');
+    return JSON.stringify({ revision, url });
+  });
+  if (count === 0) throw new Error(`${SERVICE_WORKER}: kein Eintrag im Precache-Verzeichnis gefunden`);
+  writeFileSync(path, next);
+  return count;
+}
+
 /** Steckbrief unter `/reserve.json`: welcher Stand hier läuft. */
 export function reserveInfo(kind, entry, sourceCommit) {
   return {
@@ -185,6 +224,8 @@ function main() {
     console.log(`assets: ${renamed.length} Dateien ohne «@» im Namen`);
     if (existsSync(join(site, SIMULATOR_PATH))) throw new Error(`${SIMULATOR_PATH} steht schon im Build der ETH`);
     cpSync(SIMULATOR, join(site, SIMULATOR_PATH), { recursive: true });
+    // Zuletzt, nach jeder Änderung an den Dateien des Builds.
+    console.log(`${SERVICE_WORKER}: ${refreshPrecacheRevisions(site)} Prüfsummen nach dem Inhalt`);
     writeFileSync(join(site, '_headers'), HEADERS);
     writeFileSync(join(site, 'reserve.json'), JSON.stringify(reserveInfo(kind, entry, sourceCommit), null, 2) + '\n');
     writeFileSync(join(out, 'wrangler.json'), JSON.stringify(wranglerConfig(kind, version), null, 2) + '\n');
