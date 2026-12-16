@@ -123,8 +123,8 @@ export function parseForMcQueenLite(code: string): string {
  */
 export function parseForMbrobotMot(code: string): string {
   //Movement
-  //setMotor: bytearray() first, so a speed above 255 raises a ValueError
-  //(the real robot swallows it in its bare except and hangs with 'Please switch on mbRobot!')
+  //setMotor: bytearray() first, so the values behave as on the robot
+  //(MicroPython keeps the low byte of a speed above 255, e.g. 300 -> 44)
   code = code.replace(
     /try:\s*i2c\.write\(\s*(?:16|0x10)\s*,\s*bytearray\(\[([^\]]*)\]\)\s*\)\s*except:[\s\S]*?while True:\s*(?:0|pass)/,
     "_b=bytearray([$1]);_mbmMotors[1+_b[0]]=_b[1];_mbmMotors[2+_b[0]]=_b[2];" +
@@ -134,11 +134,9 @@ export function parseForMbrobotMot(code: string): string {
   );
 
   //Sensors
-  //getDistance()
-  code = code.replaceAll(
-    "machine.time_pulse_us(pin2,1,50000)",
-    'int(input("' + randomParseString + 'getDistance"))',
-  );
+  //getDistance(): nothing in range times out after 50000 us like on the robot,
+  //time_pulse_us() then returns -1 and getDistance() 255
+  code = code.replaceAll("machine.time_pulse_us(pin2,1,50000)", "_mbmPulse()");
 
   //IR sensors
   code = code.replace(/^irLeft\s*=\s*pin13$/m, 'irLeft=_MbmIR("irLeft")');
@@ -160,6 +158,11 @@ export function parseForMbrobotMot(code: string): string {
 
   return (
     "_mbmMotors=[0,0,0,0,0]\n" +
+    "def _mbmPulse():\n" +
+    '\tt=int(input("' +
+    randomParseString +
+    'getDistance"))\n' +
+    "\treturn t if t<=50000 else -1\n" +
     "class _MbmIR:\n" +
     "\tdef __init__(A,name):A._name=name\n" +
     '\tdef read_digital(A):return int(input("' +

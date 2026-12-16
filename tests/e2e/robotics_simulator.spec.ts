@@ -156,6 +156,7 @@ delay(500)
 motL.rotate(0)
 motR.rotate(0)
 setLED(False)
+ledRight.write_digital(1)
 print("mbrobotmot test done")
 `);
 
@@ -166,20 +167,62 @@ print("mbrobotmot test done")
       () =>
         (window as unknown as { __robotMessages: string[] }).__robotMessages,
     );
+    // in this order, other messages may come in between
+    let next = 0;
     for (const expected of [
       "setLedLeft:1",
       "setLedRight:1",
       // [0, dirL, powerL, dirR, powerR], like mbrobot
       "setMotor:0 0 50 0 0",
       "setMotor:0 0 50 1 30",
+      "setMotor:0 0 0 1 30",
       "setMotor:0 0 0 0 0",
       "setLedLeft:0",
+      "setLedRight:0",
+      "setLedRight:1",
     ]) {
-      expect(
-        messages.some((message) => message.includes(expected)),
-        expected,
-      ).toBe(true);
+      const found = messages.findIndex(
+        (message, i) => i >= next && message.includes(expected),
+      );
+      expect(found, expected).toBeGreaterThanOrEqual(0);
+      next = found + 1;
     }
+  });
+
+  test("mbrobotmot sensors", async () => {
+    // same scenes as "mbrobot getDistance test" and "mbrobot IR test"
+    await WTPpage.goto("?device=micro%3Abit");
+    await WTPpage.activateSimulator();
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`from mbrobotmot import *
+
+print("distance:", getDistance())
+`);
+    await WTPpage.startSimulator();
+    await WTPpage.waitForOutput("distance:");
+    // the scene distance is 49.6 cm, the sensor rounds like the robot
+    // (mbrobot reads 50 to 51); 255 would be the timeout of an empty scene
+    const distance = Number(
+      /distance: (\d+)/.exec(await WTPpage.getConsoleOutput())?.[1],
+    );
+    expect(distance).toBeGreaterThanOrEqual(48);
+    expect(distance).toBeLessThanOrEqual(54);
+
+    await WTPpage.goto(
+      "?device=micro:bit&playground=N4IgygLghgThBCB7AHiAXAbQLQEYA0ueADALp4gBGAlgOYAiMUA7gHaIUBWApgMYQDO6DBgAcATjEA6ACxERAZhwAmAOyylI5XjEiRknADYArAdkGxRlWOk4SZEAAcANlACeNGIgCuLACZgqAC8uISUicLww8JIAXyA",
+    );
+    await WTPpage.activateSimulator();
+    await WTPpage.awaitPyodideReady();
+    await WTPpage.updateEditorContent(`from mbrobotmot import *
+
+print("right: ", irRight.read_digital())
+print("left: ", irLeft.read_digital())
+print("mbrobotmot IR done")
+`);
+    await WTPpage.startSimulator();
+    await WTPpage.waitForOutput("mbrobotmot IR done");
+    await WTPpage.checkOutputContains(`right:  1
+left:  0`);
   });
 
   // Multi-file projects have to reach the simulator in full: code execution
