@@ -17,8 +17,10 @@ dazukommt:
 | --- | --- | --- |
 | 1.9.1 | https://wtp-1-9-1.tech-exam.ch | https://wep-1-9-1.tech-exam.ch |
 | 1.9.1-eth (ohne Ergänzungen) | https://wtp-1-9-1-eth.tech-exam.ch | https://wep-1-9-1-eth.tech-exam.ch |
+| 1.9.2 | https://wtp-1-9-2.tech-exam.ch | https://wep-1-9-2.tech-exam.ch |
+| 1.9.2-eth (ohne Ergänzungen) | https://wtp-1-9-2-eth.tech-exam.ch | https://wep-1-9-2-eth.tech-exam.ch |
 
-**Die übliche Adresse** (`wtp-1-9-1`) ist der ETH-Stand mit unseren
+**Die übliche Adresse** (etwa `wtp-1-9-2`) ist der ETH-Stand mit unseren
 Ergänzungen, die es bei der ETH (noch) nicht gibt. Heute: Der
 Robotik-Simulator versteht `from mbrobotmot import *` (Motoren einzeln mit
 `motL.rotate(speed)` / `motR.rotate(speed)`, `setLED`, `delay`,
@@ -75,7 +77,7 @@ Eine neue Version zieht Claude nach, Ablauf in [`CLAUDE.md`](CLAUDE.md).
 ```bash
 npm ci
 npm test
-PYTHON=python3.11 node scripts/build-version.mjs 1.9.1 <checkout-von-version/1.9.1>
+PYTHON=python3.11 node scripts/build-version.mjs 1.9.2 <checkout-von-version/1.9.2>
 npx playwright test
 ```
 
