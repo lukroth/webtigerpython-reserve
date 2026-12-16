@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HEADERS, renameAtAssets, reserveInfo, wranglerConfig } from '../../scripts/build-version.mjs';
+import { HEADERS, refreshPrecacheRevisions, renameAtAssets, reserveInfo, wranglerConfig } from '../../scripts/build-version.mjs';
 import { compare, fetchLatest } from '../../scripts/eth-check.mjs';
 import { constraintsFromDistInfos } from '../../scripts/python-constraints.mjs';
 import {
@@ -162,6 +162,33 @@ test('renameAtAssets: keine «@» in Dateinamen, alle Verweise nachgezogen', asy
   // Nur assets/: Anderes bleibt, wie es ist.
   assert.ok(readdirSync(site).includes('bild@2x.png'));
   assert.deepEqual(renameAtAssets(site), []);
+});
+
+test('refreshPrecacheRevisions: Prüfsumme nach dem ausgelieferten Inhalt', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const md5 = text => createHash('md5').update(text).digest('hex');
+  const site = mkdtempSync(join(tmpdir(), 'site-'));
+  mkdirSync(join(site, 'assets'));
+  writeFileSync(join(site, 'index.html'), '<script src="./assets/main-B.js"></script>');
+  writeFileSync(join(site, 'assets', 'main-B.js'), 'import "./at-vue-C.js"');
+  writeFileSync(
+    join(site, 'serviceWorker.js'),
+    'precache([{"revision":"alt","url":"index.html"},{"revision":null,"url":"assets/main-B.js"}]);',
+  );
+
+  assert.equal(refreshPrecacheRevisions(site), 2);
+  assert.equal(
+    readFileSync(join(site, 'serviceWorker.js'), 'utf8'),
+    `precache([{"revision":"${md5('<script src="./assets/main-B.js"></script>')}","url":"index.html"},` +
+      `{"revision":"${md5('import "./at-vue-C.js"')}","url":"assets/main-B.js"}]);`,
+  );
+
+  // Ein Eintrag ohne Datei ist ein Fehler im Build, kein stilles Überspringen.
+  writeFileSync(join(site, 'serviceWorker.js'), '[{"revision":null,"url":"assets/fehlt.js"}]');
+  assert.throws(() => refreshPrecacheRevisions(site), /fehlt\.js/);
 });
 
 test('remove.mjs: nur Versionen, die nicht mehr in versions.json stehen', async () => {
