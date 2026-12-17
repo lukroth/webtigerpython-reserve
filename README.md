@@ -26,7 +26,7 @@ Robotik-Simulator versteht `from mbrobotmot import *` (Motoren einzeln mit
 `motL.rotate(speed)` / `motR.rotate(speed)`, `setLED`, `delay`,
 `getDistance`, `irLeft`/`irRight`, `ledLeft`/`ledRight`), wie der echte
 Maqueen Lite. Die Ergänzungen sind so geschrieben, dass die ETH sie
-übernehmen kann (Branch `eth-mr/mbrobotmot-simulator`, ein Commit über dem
+übernehmen kann (Branch `eth-mr/mbrobotmot-simulator-1.9.2-gemeinsam`, ein Commit über dem
 ETH-Stand); übernimmt sie eine, fällt sie hier mit der nächsten Version weg.
 
 **Die Adresse mit `-eth`** ist derselbe ETH-Stand ohne Ergänzungen — nur die

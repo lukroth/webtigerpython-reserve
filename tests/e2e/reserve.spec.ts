@@ -138,7 +138,7 @@ for (const build of BUILDS) {
 
     if (kind === 'wtp' && !build.endsWith('-eth')) {
       // Unsere Ergänzung, nicht in `-eth`: Bei der ETH scheitert schon der Import im
-      // Simulator (Branch `eth-mr/mbrobotmot-simulator`). Geprüft wird, was der
+      // Simulator (Branch `eth-mr/mbrobotmot-simulator-1.9.2-gemeinsam`). Geprüft wird, was der
       // Simulator vom Programm zu hören bekommt — dieselben Nachrichten, mit
       // denen er bei `mbrobot` Motoren und LEDs schaltet.
       test('der Robotik-Simulator versteht mbrobotmot', async ({ page }) => {
